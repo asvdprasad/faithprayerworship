@@ -1,29 +1,12 @@
 import "server-only";
 
-import fs from "fs";
-import path from "path";
-import { normalizeChurchUrl } from "./churchUrl";
+import { getDatabase } from "./db";
+import { readChurchUrlFromDatabase, writeChurchUrlToDatabase } from "./churchSettingsStore";
 
-const settingsPath = path.join(process.cwd(), "data", "churchSettings.json");
-
-export function readChurchUrl(): string {
-  const parsed: unknown = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    !("url" in parsed) ||
-    typeof parsed.url !== "string"
-  ) {
-    throw new Error("My Church settings have an invalid structure.");
-  }
-
-  const url = normalizeChurchUrl(parsed.url);
-  if (!url) {
-    throw new Error("My Church settings contain an invalid URL.");
-  }
-  return url;
+export async function readChurchUrl(): Promise<string> {
+  return readChurchUrlFromDatabase(getDatabase());
 }
 
-export function writeChurchUrl(url: string): void {
-  fs.writeFileSync(settingsPath, JSON.stringify({ url }, null, 2) + "\n", "utf8");
+export async function writeChurchUrl(url: string): Promise<void> {
+  await writeChurchUrlToDatabase(getDatabase(), url);
 }

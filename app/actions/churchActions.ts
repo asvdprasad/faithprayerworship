@@ -16,7 +16,7 @@ export async function updateChurchUrl(value: unknown) {
     return { success: false, message: "Enter a valid HTTPS website URL." };
   }
 
-  writeChurchUrl(url);
+  await writeChurchUrl(url);
   revalidatePath("/", "layout");
   return { success: true, message: "My Church URL updated." };
 }

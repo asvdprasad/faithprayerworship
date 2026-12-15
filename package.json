@@ -11,6 +11,7 @@
     "db:migrate:songs": "node data/migrate-songs-to-postgres.mjs",
     "db:migrate:plans": "node data/migrate-plans-to-postgres.mjs",
     "db:migrate:messages": "node data/migrate-group-messages.mjs",
+    "db:migrate:church": "node data/migrate-church-settings.mjs",
     "db:reset-local-password": "node data/reset-local-user-password.mjs"
   },
   "dependencies": {

@@ -12,5 +12,5 @@ export default async function ChurchSettingsPage() {
     redirect("/");
   }
 
-  return <ChurchSettingsForm initialUrl={readChurchUrl()} />;
+  return <ChurchSettingsForm initialUrl={await readChurchUrl()} />;
 }

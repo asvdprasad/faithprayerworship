@@ -140,7 +140,21 @@ to each database; local and production data do not synchronize.
 Owners can add, change, or remove their own YouTube channel under Manage →
 YouTube channel settings. Their channel link appears only in their own menu.
 Administrators can change the home page My Church link under Manage → My
-Church settings. The URL is stored in `data/churchSettings.json`.
+Church settings. The URL is stored in PostgreSQL.
+
+Before starting the updated app, migrate My Church settings in **each**
+database it will use:
+
+```powershell
+npm run db:migrate:church -- --target=local
+```
+
+For Neon, set `DATABASE_URL` for the intended database and use
+`--target=production`. Run this from a checkout containing
+`data/churchSettings.json`; its URL initializes an empty setting. Re-running
+the migration preserves an existing database URL. Check the source file has the
+intended URL for that environment before the first migration. The separate
+local, pre-production, and production databases do not synchronize.
 
 The initial `Main Worship Team` group contains the migrated shared plans and
 the former Write Access account. User accounts, Owner Groups, and their current

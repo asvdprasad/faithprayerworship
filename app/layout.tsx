@@ -24,7 +24,7 @@ export default async function RootLayout({
 }) {
   const user = await getAuthenticatedUser();
   const languages = await listSongLanguages();
-  const churchUrl = readChurchUrl();
+  const churchUrl = await readChurchUrl();
   const ownerChannel =
     user?.role === "owner" && user.youtubeChannelUrl
       ? { username: user.username, url: user.youtubeChannelUrl }
