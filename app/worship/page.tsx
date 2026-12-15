@@ -1,20 +1,51 @@
 import { getAllSongs } from "../lib/worshipService";
 import WorshipSongsSelector from "./WorshipSongsSelector";
+import { getAuthenticatedUser } from "@/app/lib/serverAuth";
+import { readWorshipSongLanguageConfig } from "@/app/lib/worshipSongLanguages";
 
-export default function WorshipPage() {
-  const songs = getAllSongs();
+type WorshipPageProps = {
+  searchParams: Promise<{ language?: string | string[] }>;
+};
+
+export default async function WorshipPage({
+  searchParams,
+}: WorshipPageProps) {
+  const query = await searchParams;
+  const languageConfig = await readWorshipSongLanguageConfig();
+  const languageById = new Set(languageConfig.languages.map(({ id }) => id));
+  const fallbackLanguageId = languageById.has(languageConfig.defaultLanguageId)
+    ? languageConfig.defaultLanguageId
+    : languageConfig.languages[0]?.id;
+  const requestedLanguageId = Array.isArray(query.language)
+    ? query.language[0]
+    : query.language;
+  const selectedLanguageId =
+    requestedLanguageId === "all"
+      ? "all"
+      : requestedLanguageId && languageById.has(requestedLanguageId)
+        ? requestedLanguageId
+        : fallbackLanguageId ?? "all";
+
+  const songs = await getAllSongs();
+  const user = await getAuthenticatedUser();
 
   return (
-    <div className="rounded-2xl bg-white/80 p-4 shadow-lg backdrop-blur md:p-6">
-      <h1 className="mb-3 text-xl font-bold md:mb-4 md:text-2xl">
+    <div className="space-y-2">
+      <h1 className="text-2xl font-bold tracking-tight text-[#243d33] md:text-3xl">
         Worship Songs
       </h1>
 
-      <p className="mb-4 text-sm text-gray-600 md:mb-6 md:text-base">
-        Select songs and add them to your Current Week Plan or Multi-Week Plan.
+      <p className="mb-5 text-sm leading-6 text-[#68756d] md:text-base">
+        Browse the song library and view songs selected for upcoming worship.
       </p>
 
-      <WorshipSongsSelector songs={songs} />
+      <WorshipSongsSelector
+        songs={songs}
+        languages={languageConfig.languages}
+        selectedLanguageId={selectedLanguageId}
+        mode="browse"
+        isAdmin={user?.role === "admin"}
+      />
     </div>
   );
 }

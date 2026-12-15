@@ -1,110 +1,47 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-
 export default function TopBarSearch() {
-  const router = useRouter();
-
-  const [localQuery, setLocalQuery] = useState("");
-  const [googleQuery, setGoogleQuery] = useState("");
-  const [compact, setCompact] = useState(false);
-
-  useEffect(() => {
-    const MOBILE_BREAKPOINT = 768;
-    const COLLAPSE_AT = 140;
-
-    const onScroll = () => {
-      if (window.innerWidth >= MOBILE_BREAKPOINT) {
-        setCompact(false);
-        return;
-      }
-
-      const shouldCompact = window.scrollY > COLLAPSE_AT;
-
-      setCompact((prev) => (prev === shouldCompact ? prev : shouldCompact));
-    };
-
-    const onResize = () => {
-      if (window.innerWidth >= MOBILE_BREAKPOINT) {
-        setCompact(false);
-      } else {
-        setCompact(window.scrollY > COLLAPSE_AT);
-      }
-    };
-
-    onScroll();
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize);
-
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onResize);
-    };
-  }, []);
-
-  const handleLocalSearch = () => {
-    const q = localQuery.trim();
-    if (!q) return;
-    router.push(`/worship/search?q=${encodeURIComponent(q)}`);
-  };
-
-  const handleGoogleSearch = () => {
-    const q = googleQuery.trim();
-    if (!q) return;
-    router.push(`/google-search?q=${encodeURIComponent(q)}`);
-  };
-
-  if (compact) {
-    return (
-      <div className="w-full md:hidden">
-        <button
-          type="button"
-          onClick={() => setCompact(false)}
-          className="w-full rounded border border-white/40 bg-white px-3 py-2 text-sm font-medium text-blue-900"
-        >
-          🔍 Search
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
+    <form
+      action="/worship/search"
+      method="get"
+      role="search"
+      className="flex w-full items-center gap-2 rounded-xl border border-[#e2e5dc] bg-[#f7f8f4] p-1.5 focus-within:border-[#9bb29d] focus-within:ring-2 focus-within:ring-[#dce8dd] sm:max-w-sm"
+    >
+      <label htmlFor="song-search" className="sr-only">
+        Search songs or lyrics, with a Google search option
+      </label>
       <input
-        type="text"
-        value={localQuery}
-        onChange={(e) => setLocalQuery(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && handleLocalSearch()}
-        placeholder="Search songs..."
-        className="w-full rounded border border-white/40 bg-white px-3 py-2 text-sm text-black md:w-40"
+        id="song-search"
+        type="search"
+        name="q"
+        placeholder="Search on Google"
+        className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-[#24352f] outline-none placeholder:text-[#89938b]"
       />
-
       <button
-        type="button"
-        onClick={handleLocalSearch}
-        className="rounded border border-white/40 bg-white px-3 py-2 text-sm font-medium text-blue-900 hover:bg-blue-50 md:px-2 md:py-1 md:text-xs"
+        type="submit"
+        aria-label="Search"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#315d4d] text-white transition hover:bg-[#254c3e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315d4d]"
       >
-        Go
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="h-4 w-4"
+          fill="none"
+        >
+          <circle
+            cx="10.8"
+            cy="10.8"
+            r="6.3"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <path
+            d="m15.5 15.5 4 4"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeWidth="1.8"
+          />
+        </svg>
       </button>
-
-      <input
-        type="text"
-        value={googleQuery}
-        onChange={(e) => setGoogleQuery(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && handleGoogleSearch()}
-        placeholder="Search Google..."
-        className="w-full rounded border border-white/40 bg-white px-3 py-2 text-sm text-black md:w-40"
-      />
-
-      <button
-        type="button"
-        onClick={handleGoogleSearch}
-        className="rounded border border-white/40 bg-white px-3 py-2 text-sm font-medium text-blue-900 hover:bg-blue-50 md:px-2 md:py-1 md:text-xs"
-      >
-        🔍
-      </button>
-    </div>
+    </form>
   );
 }

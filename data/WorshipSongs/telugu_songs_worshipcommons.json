@@ -1,0 +1,484 @@
+[
+  {
+    "songId": "TEL000001",
+    "songName": "We Three Kings (Telugu to English)",
+    "language": "Telugu",
+    "script": "",
+    "categories": [],
+    "author": "",
+    "lyrics": {
+      "verse1": [
+        "[Verse 1]",
+        "C#m G# C#m",
+        "Toorpu deshapu jnaanulamu",
+        "C#m G# C#m",
+        "Chukkanu choochi vacchitimi (x2)",
+        "E B C#m A",
+        "Kondalu loyaledaarulu daati",
+        "F#m G# C#m",
+        "Memu vacchitimi (x2)"
+      ],
+      "verse2": [
+        "[Refrain]",
+        "B E A E",
+        "O... raatri vinta taaraho",
+        "A E",
+        "Raaja teja ramyamau",
+        "C#m B A B",
+        "Paschima disha poyi poyi",
+        "E A C#m",
+        "Nadupu mammu shaantikin"
+      ],
+      "verse3": [
+        "[Verse 2 – Gold]",
+        "C#m G# C#m",
+        "Nenarpintu bangaaramu",
+        "C#m G# C#m",
+        "Neevangeekarinchu Prabho (x2)",
+        "E B C#m A",
+        "Hallelujah Hallelujah",
+        "F#m G# C#m",
+        "Hallelujah paadutu"
+      ],
+      "verse4": [
+        "[Verse 3 – Frankincense]",
+        "C#m G# C#m",
+        "Nenarpintu saambrani",
+        "C#m G# C#m",
+        "Neevangeekarinchu Prabho (x2)",
+        "E B C#m A",
+        "Hallelujah Hallelujah F#m G# C#m",
+        "Hallelujah paadutu"
+      ],
+      "verse5": [
+        "[Verse 4 – Myrrh]",
+        "C#m G# C#m",
+        "Nenarpintu bolamunu",
+        "C#m G# C#m",
+        "Neevangeekarinchu Prabho (x2)",
+        "E B C#m A",
+        "Hallelujah Hallelujah",
+        "F#m G# C#m",
+        "Hallelujah paadutu"
+      ],
+      "verse6": [
+        "[Verse 1]",
+        "C#m G# C#m",
+        "We three kings of Orient are",
+        "C#m G# C#m",
+        "Bearing gifts we traverse",
+        "afar",
+        "E B C#m",
+        "Field and fountain, moor",
+        "A",
+        "and mountain",
+        "F#m G# C#m",
+        "Following yonder star"
+      ],
+      "verse7": [
+        "[Refrain]",
+        "B E A E",
+        "O… star of wonder, star of light",
+        "A E",
+        "Star with royal beauty bright",
+        "C#m B A B",
+        "Westward leading, still proceeding",
+        "E A C#m",
+        "Guide us to thy perfect",
+        "light",
+        "[Verse 2 – Gold]",
+        "C#m G# C#m",
+        "Born a king on Bethlehem’s",
+        "plain",
+        "C#m G# C#m",
+        "Gold I bring to crown Him  again"
+      ],
+      "verse8": [
+        "E B C#m A",
+        "King forever, ceasing never",
+        "F#m G# C#m",
+        "Over us all to reign"
+      ],
+      "verse9": [
+        "[Verse 3 – Frankincense]",
+        "C#m G# C#m",
+        "Frankincense to offer have I",
+        "C#m G# C#m",
+        "Incense owns a Deity nigh",
+        "E B C#m",
+        "Prayer and praising, voices",
+        "A",
+        "raising",
+        "F#m G# C#m",
+        "Worshipping God on high"
+      ],
+      "verse10": [
+        "[Verse 4 – Myrrh]",
+        "C#m G# C#m",
+        "Myrrh is mine; its bitter perfume",
+        "C#m",
+        "Breathes a life of",
+        "G# C#m",
+        "gathering gloom",
+        "E B",
+        "Sorrowing, sighing,",
+        "C#m A",
+        "bleeding, dying",
+        "F#m G# C#m",
+        "Sealed in the stone-cold tomb"
+      ]
+    },
+    "songOrder": [
+      "verse1",
+      "verse2",
+      "verse3",
+      "verse4",
+      "verse5",
+      "verse6",
+      "verse7",
+      "verse8",
+      "verse9",
+      "verse10"
+    ],
+    "copyrightStatus": "",
+    "sourceUrl": "",
+    "isActive": true
+  },
+  {
+    "songId": "TEL000002",
+    "songName": "Sandhadi - Joyful Noise Chords",
+    "language": "Telugu",
+    "script": "",
+    "categories": [],
+    "author": "",
+    "lyrics": {
+      "verse1": [
+        "Bethlahemulonanta - Sandhadi",
+        "Pashuvula Paakalo – Sandhadi",
+        "Doothalu Vachchenanta Sandhadi",
+        "Paatalu Paadenanta – Sandhadi"
+      ],
+      "verse2": [
+        "[Pre-Chorus]",
+        "Raaraaju Puttenani Sandhadi - Maa",
+        "Raaju Puttenani Sandhadi (2)",
+        "Chesaaranta Sandhade Sandadhi -",
+        "Cheyabodaamu Sandhade Sandhadi (2)"
+      ],
+      "verse3": [
+        "[Chorus]",
+        "Happy Happy",
+        "Happy Happy Christmas Christmas -",
+        "Wish you a Happy Christmas",
+        "Merry Merry Christmas Christmas -",
+        "Wish you a Merry Christmas"
+      ],
+      "verse4": [
+        "[Verse 1]",
+        "Ardha Raathri Velalo - Sandhadi",
+        "Doothalu Vachchenantaa - Sandhadi"
+      ],
+      "verse5": [
+        "Rakshakudu Puttenani Sandhadi",
+        "Vaarthanu Thelipenataa Sandhadi"
+      ],
+      "verse6": [
+        "Ardha Raathri Velalo - Sandhadi",
+        "Doothalu Vachchenantaa - Sandhadi"
+      ],
+      "verse7": [
+        "Rakshakudu Puttenani Sandhadi",
+        "Vaarthanu Thelipenataaaaaaaaa"
+      ],
+      "verse8": [
+        "[Pre-Chorus]",
+        "Chesaaranta Sandhade Sandadhi -",
+        "Cheyabodaamu Sandhade Sandhadi(2)"
+      ],
+      "verse9": [
+        "[Chorus]",
+        "Happy Happy",
+        "Happy Happy Christmas Christmas -",
+        "Wish you a Happy Christmas"
+      ],
+      "verse10": [
+        "Merry Merry Christmas Christmas -",
+        "Wish you a Merry Christmas"
+      ],
+      "verse11": [
+        "[Verse 2]",
+        "Gollalu Vachchirantaa - Sandhadi",
+        "Manasaaraa Mrokkirantaa - Sandhadi"
+      ],
+      "verse12": [
+        "ndaala Baaludantaa - Sandhadi",
+        "Andari Devudani - Sandhadi",
+        "[Pre-Chorus]",
+        "Raaraaju Puttenani Sandhadi - Maa",
+        "Raaju Puttenani Sandhadi (2)",
+        "Chesaaranta Sandhade Sandadhi -",
+        "Cheyabodaamu Sandhade Sandhadi (2)"
+      ],
+      "verse13": [
+        "[Chorus]",
+        "Happy Happy",
+        "Happy Happy Christmas Christmas -",
+        "Wish you a Happy Christmas",
+        "Merry Merry Christmas Christmas -",
+        "Wish you a Merry Christmas"
+      ],
+      "verse14": [
+        "[Verse 3]",
+        "Thaaranu Choochukuntu - Sandhadi",
+        "Gnaanulu Vachchaarantaa - Sandhadi",
+        "Pettelu Thechchaarantaa - Sandhadi",
+        "Kaanukalichchaarantaa - Sandhadi"
+      ],
+      "verse15": [
+        "[Pre-Chorus]",
+        "Raaraaju Puttenani Sandhadi - Maa",
+        "Raaju Puttenani Sandhadi (2)",
+        "Chesaaranta Sandhade Sandadhi -",
+        "Cheyabodaamu Sandhade Sandhadi (2)"
+      ],
+      "verse16": [
+        "[Chorus]",
+        "Happy Happy",
+        "Happy Happy Christmas Christmas -",
+        "Wish you a Happy Christmas"
+      ],
+      "verse17": [
+        "Merry Merry Christmas Christmas -",
+        "Wish you a Merry Christmas"
+      ]
+    },
+    "songOrder": [
+      "verse1",
+      "verse2",
+      "verse3",
+      "verse4",
+      "verse5",
+      "verse6",
+      "verse7",
+      "verse8",
+      "verse9",
+      "verse10",
+      "verse11",
+      "verse12",
+      "verse13",
+      "verse14",
+      "verse15",
+      "verse16",
+      "verse17"
+    ],
+    "copyrightStatus": "",
+    "sourceUrl": "",
+    "isActive": true
+  },
+  {
+    "songId": "TEL000003",
+    "songName": "Immanuel Immanuel",
+    "language": "Telugu",
+    "script": "",
+    "categories": [],
+    "author": "",
+    "lyrics": {
+      "verse1": [
+        "CHORUS",
+        "G Bm",
+        "Emmanuel Emmanuel",
+        "Em Am",
+        "Emmanuel natho vunna Vaada",
+        "D Am",
+        "Emmanuel Emmanuel",
+        "D G",
+        "Emmanuel natho vunna Vaada"
+      ],
+      "verse2": [
+        "VERSE 1",
+        "G Bethlehemulo putina Vaada Bm Baluniga putina Vaada",
+        "Em Am",
+        "emmanuel natho vunna Vaada",
+        "D E",
+        "Lokaniki Ra Raju",
+        "Am duthala Che pogadabade",
+        "D G",
+        "Emmanuel natho vunna Vaada"
+      ],
+      "verse3": [
+        "VERSE 2",
+        "G Mahima Gala Devuda",
+        "Bm",
+        "Goppa Karyamulu Cheyuvada",
+        "Em Am",
+        "Emmanuel natho vunna Vaada",
+        "D",
+        "Samadhana Kartha neevu",
+        "Am Melu Cheyu Thandri neevu",
+        "D G Emmanuel natho vunna Vada"
+      ],
+      "verse4": [
+        "VERSE 3",
+        "G",
+        "Manavuniga Putina Vada",
+        "Bm Paramu Vidachi Vachina Vada",
+        "Em Am",
+        "Emmanuel natho vunna Vaada",
+        "D",
+        "Sharira Dhariga Vachina Vada",
+        "Am Nithyamu Matho Vunna Vada",
+        "D G",
+        "Emmanuel natho vunna Vaada"
+      ]
+    },
+    "songOrder": [
+      "verse1",
+      "verse2",
+      "verse3",
+      "verse4"
+    ],
+    "copyrightStatus": "",
+    "sourceUrl": "",
+    "isActive": true
+  },
+  {
+    "songId": "TEL000004",
+    "songName": "Rendu Nedu",
+    "language": "Telugu",
+    "script": "",
+    "categories": [],
+    "author": "",
+    "lyrics": {
+      "verse1": [
+        "INTRO",
+        "| C#m | B | A | B |  x 2"
+      ],
+      "verse2": [
+        "PALLAVI",
+        "C#m               B",
+        "Janminchinaadu sri yesu raju",
+        "A              B",
+        "Bethlahemanduna",
+        "C#m              B",
+        "Sarvonnathudu velasinadu",
+        "A               B",
+        "Rakshanichhutaku",
+        "C#m",
+        "Tururu ruru ru rururu...",
+        "B Rururu ruru ru rururu...",
+        "A Tururu ruru ru rururu...",
+        "B Rururu ruru ru rururu...",
+        "C#m               B",
+        "Janminchinaadu sri yesu raaju",
+        "A              B",
+        "Bethlahemanduna",
+        "C#m              B",
+        "Sarvonnathudu velasinaadu",
+        "A               B",
+        "Rakshanichhutaku PRE-CHORUS",
+        "C#m       E         A          B",
+        "Akshayaa maargamu nadipinche maanavudai",
+        "C#m       E         A            B",
+        "Nijame nijame deena varudai udayinche"
+      ],
+      "verse3": [
+        "CHORUS",
+        "C#m          A",
+        "Redu nedu janiyinchinaadu",
+        "B           G#m",
+        "Aanandam adbhutham",
+        "C#m          A",
+        "Redu nedu janiyinchinaadu",
+        "B             G#m",
+        "Santhosham samaadhaanam"
+      ],
+      "verse4": [
+        "MUSIC / INTERLUDE 1",
+        "| C#m | B | A | B |  x 4",
+        "CHARANAM 1",
+        "C#m        B",
+        "Lekhanam neraverpukai",
+        "A              B",
+        "Ethenchanu prabhuvu",
+        "C#m             B",
+        "Dootha telipenu prabhu raakanu",
+        "A                 B",
+        "Basurambagu kreesthu",
+        "C#m             B",
+        "Raajithambagu tejambahutho",
+        "A              B",
+        "Udbhavinchinaadu",
+        "C#m            B",
+        "Ambaramuna aavirbhavinche",
+        "A             B",
+        "Neethi suryudai",
+        "C#m",
+        "Tururu ruru ru rururu...",
+        "B",
+        "Rururu ruru ru rururu...",
+        "A",
+        "Tururu ruru ru rururu...",
+        "B",
+        "Rururu ruru ru rururu...",
+        "C#m               B",
+        "Janminchinaadu sri yesu raaju",
+        "A              B",
+        "Bethlahemanduna",
+        "C#m              B",
+        "Sarvonnathudu velasinaadu",
+        "A               B",
+        "Rakshanichhutaku"
+      ],
+      "verse5": [
+        "MUSIC / INTERLUDE 2",
+        "| C#m | B | A | B |  x 4"
+      ],
+      "verse6": [
+        "CHARANAM 2",
+        "C#m          B",
+        "Raajuvaina messaiyyanu",
+        "A             B",
+        "Poojimpanu randi",
+        "C#m             B",
+        "Advitheeyundagu kumaaruni",
+        "A             B",
+        "Choothamu randi",
+        "C#m              B",
+        "Mahima ghanatha prabhavamutho",
+        "A                  B",
+        "Mahilo velasenu nedu",
+        "C#m                 B",
+        "Bhuvipai digi vacchenu manakoraku",
+        "A              B",
+        "Paapahaarudai...",
+        "C#m",
+        "Tururu ruru ru rururu...",
+        "B",
+        "Rururu ruru ru rururu...",
+        "A",
+        "Tururu ruru ru rururu...",
+        "B",
+        "Rururu ruru ru rururu...",
+        "C#m               B",
+        "Janminchinaadu sri yesu raaju",
+        "A              B",
+        "Bethlahemanduna",
+        "C#m              B",
+        "Sarvonnathudu velasinaadu",
+        "A               B",
+        "Rakshanichhutaku"
+      ]
+    },
+    "songOrder": [
+      "verse1",
+      "verse2",
+      "verse3",
+      "verse4",
+      "verse5",
+      "verse6"
+    ],
+    "copyrightStatus": "",
+    "sourceUrl": "",
+    "isActive": true
+  }
+]

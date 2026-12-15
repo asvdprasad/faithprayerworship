@@ -1,70 +1,109 @@
-"use client";
+import { redirect } from "next/navigation";
+import OwnerGroupSelector from "@/app/admin/OwnerGroupSelector";
+import PlanNavigation from "@/app/admin/PlanNavigation";
+import { getAllSongs } from "@/app/lib/worshipService";
+import { getAuthenticatedUser } from "@/app/lib/serverAuth";
+import { readOwnerGroups } from "@/app/lib/ownerGroups";
+import { getOwnerGroupPlan } from "@/app/lib/sharedWorshipPlans";
+import { readWorshipSongLanguageConfig } from "@/app/lib/worshipSongLanguages";
+import WorshipSongsSelector from "@/app/worship/WorshipSongsSelector";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import AuthGuard from "@/app/components/AuthGuard";
-import {
-  getCurrentWeek,
-  clearCurrentWeek,
-  getSongTitleMap,
-} from "@/app/actions/songActions";
+type AdminCurrentWeekPageProps = {
+  searchParams: Promise<{
+    language?: string | string[];
+    group?: string | string[];
+  }>;
+};
 
-export default function AdminCurrentWeekPage() {
-  const username = "admin";
+function firstValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
 
-  const [selectedSongs, setSelectedSongs] = useState<string[]>([]);
-  const [songTitleMap, setSongTitleMap] = useState<Record<string, string>>({});
+export default async function AdminCurrentWeekPage({
+  searchParams,
+}: AdminCurrentWeekPageProps) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    redirect("/login");
+  }
+  if (user.role === "viewer") {
+    redirect("/worship/current-week");
+  }
 
-  useEffect(() => {
-    async function loadData() {
-      const [songs, titleMap] = await Promise.all([
-        getCurrentWeek(username),
-        getSongTitleMap(),
-      ]);
+  const query = await searchParams;
+  const groups = await readOwnerGroups();
+  const requestedGroupId = firstValue(query.group);
+  const selectedGroup =
+    user.role === "admin"
+      ? groups.find((group) => group.id === requestedGroupId) ?? groups[0]
+      : groups.find((group) => group.id === user.ownerGroupId);
 
-      setSelectedSongs(songs);
-      setSongTitleMap(titleMap);
-    }
+  if (!selectedGroup) {
+    return (
+      <p className="rounded-2xl bg-white p-6 text-gray-700 shadow">
+        No Owner Group is available yet.
+      </p>
+    );
+  }
 
-    loadData();
-  }, []);
-
-  const handleClear = async () => {
-    await clearCurrentWeek(username);
-    setSelectedSongs([]);
-  };
+  const languageConfig = await readWorshipSongLanguageConfig();
+  const languageById = new Set(
+    languageConfig.languages.map((language) => language.id)
+  );
+  const fallbackLanguageId = languageById.has(
+    languageConfig.defaultLanguageId
+  )
+    ? languageConfig.defaultLanguageId
+    : languageConfig.languages[0]?.id;
+  const requestedLanguageId = firstValue(query.language);
+  const selectedLanguageId =
+    requestedLanguageId === "all"
+      ? "all"
+      : requestedLanguageId && languageById.has(requestedLanguageId)
+        ? requestedLanguageId
+        : fallbackLanguageId ?? "all";
+  const groupPlan = await getOwnerGroupPlan(selectedGroup.id);
 
   return (
-    <AuthGuard requiredRole="admin">
-      <div className="rounded-2xl bg-white p-6 shadow">
-        <h1 className="mb-4 text-2xl font-bold">Manage Current Week</h1>
+    <div className="space-y-4">
+      <header className="rounded-2xl bg-white p-6 shadow">
+        <h1 className="text-2xl font-bold text-blue-900">
+          {user.role === "admin"
+            ? "Manage Worship Plans"
+            : `Manage ${selectedGroup.name} Worship Plans`}
+        </h1>
+        <p className="mt-2 text-sm text-gray-600">
+          {user.role === "admin"
+            ? "Choose an Owner Group to add or delete its current-week plan."
+            : "Add songs to your group's private current-week plan."}
+        </p>
+      </header>
 
-        <ul className="mb-6 space-y-2">
-          {selectedSongs.length === 0 ? (
-            <li className="text-gray-500">No songs selected for this week.</li>
-          ) : (
-            selectedSongs.map((slug, index) => (
-              <li key={index}>
-                <Link
-                  href={`/worship/${slug}`}
-                  className="text-blue-700 hover:underline"
-                >
-                  • {songTitleMap[slug] || slug}
-                </Link>
-              </li>
-            ))
-          )}
-        </ul>
+      <PlanNavigation
+        activePlan="current"
+        groupId={selectedGroup.id}
+        languageId={selectedLanguageId}
+      />
 
-        {selectedSongs.length > 0 && (
-          <button
-            onClick={handleClear}
-            className="rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700"
-          >
-            Clear Current Week
-          </button>
-        )}
-      </div>
-    </AuthGuard>
+      {user.role === "admin" ? (
+        <OwnerGroupSelector
+          groups={groups}
+          selectedGroupId={selectedGroup.id}
+          selectedLanguageId={selectedLanguageId}
+          path="/admin/current-week"
+        />
+      ) : null}
+
+      <WorshipSongsSelector
+        songs={await getAllSongs()}
+        languages={languageConfig.languages}
+        selectedLanguageId={selectedLanguageId}
+        mode="manage-current"
+        groupId={selectedGroup.id}
+        groupName={selectedGroup.name}
+        isAdmin={user.role === "admin"}
+        currentWeekSongs={groupPlan.currentWeek}
+      />
+    </div>
   );
 }

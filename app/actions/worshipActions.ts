@@ -2,28 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  clearCurrentWeekSelection,
-  getCurrentWeekSelection,
-  saveCurrentWeekSelection,
-} from "../lib/worshipService";
+  appendCurrentWeekSongs,
+  clearCurrentWeek,
+} from "./songActions";
 
 export async function setCurrentWeekSongs(formData: FormData): Promise<void> {
-  const newSelectedSongs = formData
-    .getAll("selectedSongs")
-    .map((value) => String(value));
-
-  const existingSongs = await getCurrentWeekSelection();
-
-  const mergedSongs = [...new Set([...existingSongs, ...newSelectedSongs])];
-
-  await saveCurrentWeekSelection(mergedSongs);
+  const result = await appendCurrentWeekSongs(
+    formData.get("groupId"),
+    formData.getAll("selectedSongs")
+  );
+  if (!result.success) {
+    throw new Error(result.message);
+  }
 
   revalidatePath("/worship");
   revalidatePath("/worship/current-week");
 }
 
-export async function clearCurrentWeekSongs(): Promise<void> {
-  await clearCurrentWeekSelection();
+export async function clearCurrentWeekSongs(groupId: string): Promise<void> {
+  const result = await clearCurrentWeek(groupId);
+  if (!result.success) {
+    throw new Error(result.message);
+  }
 
   revalidatePath("/worship");
   revalidatePath("/worship/current-week");

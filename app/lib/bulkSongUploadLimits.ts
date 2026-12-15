@@ -1,0 +1,4 @@
+export const MAX_BULK_SONG_COUNT = 50;
+export const MAX_BULK_SONG_RECORD_COUNT = 1000;
+export const MAX_BULK_SONG_FILE_BYTES = 1024 * 1024;
+export const MAX_BULK_UPLOAD_BYTES = 5 * 1024 * 1024;

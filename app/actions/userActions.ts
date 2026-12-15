@@ -1,73 +1,158 @@
 "use server";
 
-import fs from "fs";
-import path from "path";
+import { revalidatePath } from "next/cache";
+import {
+  clearSession,
+  createSession,
+  getAuthenticatedUser,
+} from "@/app/lib/serverAuth";
+import { normalizeUserRole } from "@/app/lib/roles";
+import { normalizeYouTubeChannelUrl } from "@/app/lib/youtubeChannel";
+import {
+  createOwnerGroupId,
+  deleteStoredOwnerGroup,
+  getOwnerGroupById,
+  insertOwnerGroup,
+  readOwnerGroups,
+  renameStoredOwnerGroup,
+  type OwnerGroup,
+} from "@/app/lib/ownerGroups";
+import {
+  getStoredUser,
+  getStoredUsers,
+  insertStoredUser,
+  updateStoredUser,
+  deleteStoredUser,
+  type StoredUser,
+} from "@/app/lib/userRepository";
+import {
+  OwnerGroupHasViewersError,
+  OwnerGroupNeedsOwnerError,
+} from "@/app/lib/userManagementStore";
 
-export type UserRole = "admin" | "user";
+export type { UserRole } from "@/app/lib/roles";
+export type { StoredUser } from "@/app/lib/userRepository";
 
-export type StoredUser = {
-  username: string;
-  password: string;
-  role: UserRole;
-};
+import { hashPassword, verifyPassword } from "@/app/lib/password";
 
-const usersFilePath = path.join(process.cwd(), "data", "users.json");
-
-function ensureUsersFile() {
-  const dir = path.dirname(usersFilePath);
-
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-
-  if (!fs.existsSync(usersFilePath)) {
-    const seedData = {
-      admin: {
-        username: "admin",
-        password: "admin123",
-        role: "admin",
-      },
-      user: {
-        username: "user",
-        password: "user123",
-        role: "user",
-      },
-    };
-
-    fs.writeFileSync(usersFilePath, JSON.stringify(seedData, null, 2), "utf8");
-  }
+function isUniqueViolation(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "23505"
+  );
 }
 
-function readUsers(): Record<string, StoredUser> {
-  ensureUsersFile();
-  const raw = fs.readFileSync(usersFilePath, "utf8").trim();
-  return raw ? JSON.parse(raw) : {};
+function isMissingOwnerGroup(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "23503" &&
+    getConstraintName(error) === "app_users_owner_group_id_fkey"
+  );
 }
 
-function writeUsers(data: Record<string, StoredUser>) {
-  ensureUsersFile();
-  fs.writeFileSync(usersFilePath, JSON.stringify(data, null, 2), "utf8");
+function getConstraintName(error: unknown) {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "constraint" in error &&
+    typeof error.constraint === "string"
+  ) {
+    return error.constraint;
+  }
+  return null;
 }
 
 export async function validateUserLogin(username: string, password: string) {
-  const users = readUsers();
-  const found = users[username];
+  const found = await getStoredUser(username);
+  const role = found ? normalizeUserRole(found.role) : null;
 
-  if (!found || found.password !== password) {
+  if (!found || !role || !(await verifyPassword(password, found.password))) {
     return null;
   }
 
+  if (
+    role !== "admin" &&
+    (typeof found.ownerGroupId !== "string" ||
+      !(await getOwnerGroupById(found.ownerGroupId)))
+  ) {
+    return null;
+  }
+
+  await createSession(found.username, found.password);
+
   return {
     username: found.username,
-    role: found.role,
+    role,
+    ...(role === "admin" ? {} : { ownerGroupId: found.ownerGroupId }),
   };
 }
 
+export async function logoutUser() {
+  await clearSession();
+  return { success: true };
+}
+
+export async function updateOwnYouTubeChannel(value: unknown) {
+  const sessionUser = await getAuthenticatedUser();
+  if (sessionUser?.role !== "owner") {
+    return { success: false, message: "Only Owners can update their channel." };
+  }
+  if (typeof value !== "string") {
+    return { success: false, message: "Enter a valid YouTube channel URL." };
+  }
+
+  const input = value.trim();
+  const url = input ? normalizeYouTubeChannelUrl(input) : null;
+  if (input && !url) {
+    return {
+      success: false,
+      message: "Enter a valid HTTPS YouTube channel URL, or leave it blank.",
+    };
+  }
+
+  const user = await getStoredUser(sessionUser.username);
+  if (!user || normalizeUserRole(user.role) !== "owner") {
+    return { success: false, message: "Owner account not found." };
+  }
+  if (url) {
+    user.youtubeChannelUrl = url;
+  } else {
+    delete user.youtubeChannelUrl;
+  }
+  await updateStoredUser(user);
+  revalidatePath("/", "layout");
+  return { success: true, message: "YouTube channel updated." };
+}
+
 export async function addUser(
-  username: string,
-  password: string,
-  role: UserRole
+  username: unknown,
+  password: unknown,
+  role: unknown,
+  ownerGroupId?: unknown
 ) {
+  const sessionUser = await getAuthenticatedUser();
+  if (!sessionUser || (sessionUser.role !== "admin" && sessionUser.role !== "owner")) {
+    return {
+      success: false,
+      message: "You do not have permission to add users.",
+    };
+  }
+
+  if (
+    typeof username !== "string" ||
+    typeof password !== "string" ||
+    (role !== "admin" && role !== "owner" && role !== "viewer")
+  ) {
+    return {
+      success: false,
+      message: "Enter a username, password, and valid role.",
+    };
+  }
+
   const normalizedUsername = username.trim();
 
   if (!normalizedUsername || !password.trim()) {
@@ -77,7 +162,34 @@ export async function addUser(
     };
   }
 
-  const users = readUsers();
+  let assignedGroupId: string | undefined;
+  if (sessionUser.role === "owner") {
+    if (role !== "viewer" || !sessionUser.ownerGroupId) {
+      return {
+        success: false,
+        message: "Owners can add only Viewers to their own Owner Group.",
+      };
+    }
+    assignedGroupId = sessionUser.ownerGroupId;
+  } else if (role === "owner" || role === "viewer") {
+    if (
+      typeof ownerGroupId !== "string" ||
+      !(await getOwnerGroupById(ownerGroupId))
+    ) {
+      return {
+        success: false,
+        message: "Select a valid Owner Group for this account.",
+      };
+    }
+    assignedGroupId = ownerGroupId;
+  } else if (role !== "admin") {
+    return {
+      success: false,
+      message: "Choose a valid user role.",
+    };
+  }
+
+  const users = await getStoredUsers();
 
   if (users[normalizedUsername]) {
     return {
@@ -86,13 +198,61 @@ export async function addUser(
     };
   }
 
-  users[normalizedUsername] = {
+  if (
+    role === "owner" &&
+    Object.values(users).some(
+      (user) =>
+        normalizeUserRole(user.role) === "owner" &&
+        user.ownerGroupId === assignedGroupId
+    )
+  ) {
+    return {
+      success: false,
+      message: "That Owner Group already has an Owner.",
+    };
+  }
+
+  if (
+    role === "viewer" &&
+    !Object.values(users).some(
+      (user) =>
+        normalizeUserRole(user.role) === "owner" &&
+        user.ownerGroupId === assignedGroupId
+    )
+  ) {
+    return {
+      success: false,
+      message: "Assign an Owner to that group before adding Viewers.",
+    };
+  }
+
+  const newUser: StoredUser = {
     username: normalizedUsername,
-    password: password.trim(),
+    password: await hashPassword(password.trim()),
     role,
+    ...(assignedGroupId ? { ownerGroupId: assignedGroupId } : {}),
   };
 
-  writeUsers(users);
+  try {
+    await insertStoredUser(newUser);
+  } catch (error) {
+    if (error instanceof OwnerGroupNeedsOwnerError) {
+      return { success: false, message: error.message };
+    }
+    if (isMissingOwnerGroup(error)) {
+      return { success: false, message: "Select a valid Owner Group for this account." };
+    }
+    if (isUniqueViolation(error)) {
+      return {
+        success: false,
+        message:
+          getConstraintName(error) === "one_owner_per_group"
+            ? "That Owner Group already has an Owner."
+            : "User already exists.",
+      };
+    }
+    throw error;
+  }
 
   return {
     success: true,
@@ -101,21 +261,214 @@ export async function addUser(
 }
 
 export async function getAllUsers() {
-  const users = readUsers();
+  const sessionUser = await getAuthenticatedUser();
+  if (sessionUser?.role !== "admin") {
+    throw new Error("Only administrators can view user accounts.");
+  }
 
-  return Object.values(users).map((user) => ({
-    username: user.username,
-    role: user.role,
-  }));
+  const users = await getStoredUsers();
+
+  return Object.values(users).map((user) => {
+    const role = normalizeUserRole(user.role);
+    if (!role) {
+      throw new Error(`The user "${user.username}" has an invalid role.`);
+    }
+
+    return {
+      username: user.username,
+      role,
+      ...(typeof user.ownerGroupId === "string"
+        ? { ownerGroupId: user.ownerGroupId }
+        : {}),
+    };
+  });
 }
 
-export async function resetOwnPassword(
-  username: string,
-  currentPassword: string,
-  newPassword: string
+export async function getManagedUsers() {
+  const sessionUser = await getAuthenticatedUser();
+  if (!sessionUser || !["admin", "owner"].includes(sessionUser.role)) {
+    throw new Error("You do not have permission to view these accounts.");
+  }
+
+  const users = await getStoredUsers();
+  return Object.values(users)
+    .filter((user) => {
+      if (sessionUser.role === "admin") {
+        return true;
+      }
+
+      return (
+        normalizeUserRole(user.role) === "viewer" &&
+        user.ownerGroupId === sessionUser.ownerGroupId
+      );
+    })
+    .map((user) => {
+      const role = normalizeUserRole(user.role);
+      if (!role) {
+        throw new Error(`The user "${user.username}" has an invalid role.`);
+      }
+
+      return {
+        username: user.username,
+        role,
+        ...(typeof user.ownerGroupId === "string"
+          ? { ownerGroupId: user.ownerGroupId }
+          : {}),
+      };
+    });
+}
+
+export async function getManagedOwnerGroups(): Promise<OwnerGroup[]> {
+  const sessionUser = await getAuthenticatedUser();
+  if (!sessionUser) {
+    throw new Error("Sign in to view Owner Groups.");
+  }
+
+  if (sessionUser.role === "admin") {
+    return readOwnerGroups();
+  }
+
+  if (
+    (sessionUser.role === "owner" || sessionUser.role === "viewer") &&
+    sessionUser.ownerGroupId
+  ) {
+    const group = await getOwnerGroupById(sessionUser.ownerGroupId);
+    return group ? [group] : [];
+  }
+
+  throw new Error("You do not have permission to view Owner Groups.");
+}
+
+export async function createOwnerGroup(name: unknown) {
+  const sessionUser = await getAuthenticatedUser();
+  if (sessionUser?.role !== "admin") {
+    return {
+      success: false,
+      message: "Only administrators can create Owner Groups.",
+    };
+  }
+
+  if (typeof name !== "string") {
+    return {
+      success: false,
+      message: "Enter a valid Owner Group name.",
+    };
+  }
+
+  const normalizedName = name.trim();
+  if (!normalizedName || normalizedName.length > 80) {
+    return {
+      success: false,
+      message: "Enter an Owner Group name between 1 and 80 characters.",
+    };
+  }
+
+  const groups = await readOwnerGroups();
+  if (
+    groups.some(
+      (group) => group.name.toLowerCase() === normalizedName.toLowerCase()
+    )
+  ) {
+    return {
+      success: false,
+      message: "An Owner Group with that name already exists.",
+    };
+  }
+
+  const id = createOwnerGroupId(normalizedName, groups);
+  if (!id) {
+    return {
+      success: false,
+      message: "Enter a name containing letters or numbers.",
+    };
+  }
+
+  try {
+    await insertOwnerGroup({ id, name: normalizedName });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return {
+        success: false,
+        message: "An Owner Group with that name already exists.",
+      };
+    }
+    throw error;
+  }
+  return {
+    success: true,
+    message: `Owner Group "${normalizedName}" created. Assign an Owner from Manage Users.`,
+  };
+}
+
+export async function renameOwnerGroup(groupId: unknown, name: unknown) {
+  const sessionUser = await getAuthenticatedUser();
+  if (sessionUser?.role !== "admin") {
+    return { success: false, message: "Only administrators can manage Owner Groups." };
+  }
+  if (typeof groupId !== "string" || !groupId.trim()) {
+    return { success: false, message: "Choose a valid Owner Group." };
+  }
+  if (typeof name !== "string" || !name.trim() || name.trim().length > 80) {
+    return { success: false, message: "Enter an Owner Group name between 1 and 80 characters." };
+  }
+  try {
+    const result = await renameStoredOwnerGroup(sessionUser.username, groupId.trim(), name.trim());
+    if (result.success) revalidatePath("/", "layout");
+    return result;
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return { success: false, message: "An Owner Group with that name already exists." };
+    }
+    throw error;
+  }
+}
+
+export async function deleteOwnerGroup(groupId: unknown) {
+  const sessionUser = await getAuthenticatedUser();
+  if (sessionUser?.role !== "admin") {
+    return { success: false, message: "Only administrators can manage Owner Groups." };
+  }
+  if (typeof groupId !== "string" || !groupId.trim()) {
+    return { success: false, message: "Choose a valid Owner Group." };
+  }
+  const result = await deleteStoredOwnerGroup(sessionUser.username, groupId.trim());
+  if (result.success) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function updateUserRole(
+  username: unknown,
+  role: unknown,
+  ownerGroupId?: unknown
 ) {
-  const users = readUsers();
-  const user = users[username];
+  const sessionUser = await getAuthenticatedUser();
+  if (sessionUser?.role !== "admin") {
+    return {
+      success: false,
+      message: "Only administrators can change user roles.",
+    };
+  }
+
+  if (typeof username !== "string") {
+    return {
+      success: false,
+      message: "Choose a valid user and role.",
+    };
+  }
+
+  const normalizedUsername = username.trim();
+  if (
+    !normalizedUsername ||
+    (role !== "admin" && role !== "owner" && role !== "viewer")
+  ) {
+    return {
+      success: false,
+      message: "Choose a valid user and role.",
+    };
+  }
+
+  const users = await getStoredUsers();
+  const user = users[normalizedUsername];
 
   if (!user) {
     return {
@@ -124,7 +477,185 @@ export async function resetOwnPassword(
     };
   }
 
-  if (user.password !== currentPassword) {
+  if (normalizedUsername === sessionUser.username) {
+    return {
+      success: false,
+      message: "You cannot change your own role.",
+    };
+  }
+
+  let assignedGroupId: string | undefined;
+  if (role !== "admin") {
+    if (
+      typeof ownerGroupId !== "string" ||
+      !(await getOwnerGroupById(ownerGroupId))
+    ) {
+      return {
+        success: false,
+        message: "Select a valid Owner Group for this account.",
+      };
+    }
+
+    assignedGroupId = ownerGroupId;
+  }
+
+  if (
+    role === "owner" &&
+    Object.values(users).some(
+      (storedUser) =>
+        storedUser.username !== normalizedUsername &&
+        normalizeUserRole(storedUser.role) === "owner" &&
+        storedUser.ownerGroupId === assignedGroupId
+    )
+  ) {
+    return {
+      success: false,
+      message: "That Owner Group already has an Owner.",
+    };
+  }
+
+  const currentRole = normalizeUserRole(user.role);
+  if (
+    currentRole === "admin" &&
+    role !== "admin" &&
+    Object.values(users).filter(
+      (storedUser) => normalizeUserRole(storedUser.role) === "admin"
+    ).length <= 1
+  ) {
+    return {
+      success: false,
+      message: "The last administrator cannot be demoted.",
+    };
+  }
+
+  user.role = role;
+  if (assignedGroupId) {
+    user.ownerGroupId = assignedGroupId;
+  } else {
+    delete user.ownerGroupId;
+  }
+  try {
+    await updateStoredUser(user);
+  } catch (error) {
+    if (error instanceof OwnerGroupNeedsOwnerError || error instanceof OwnerGroupHasViewersError) {
+      return { success: false, message: error.message };
+    }
+    if (isMissingOwnerGroup(error)) {
+      return { success: false, message: "Select a valid Owner Group for this account." };
+    }
+    if (isUniqueViolation(error) && role === "owner") {
+      return {
+        success: false,
+        message: "That Owner Group already has an Owner.",
+      };
+    }
+    throw error;
+  }
+
+  return {
+    success: true,
+    message: `Role updated for ${normalizedUsername}.`,
+  };
+}
+
+export async function deleteUser(username: unknown) {
+  const sessionUser = await getAuthenticatedUser();
+  if (!sessionUser || (sessionUser.role !== "admin" && sessionUser.role !== "owner")) {
+    return { success: false, message: "You do not have permission to delete users." };
+  }
+  if (typeof username !== "string" || !username.trim()) {
+    return { success: false, message: "Choose a valid user." };
+  }
+
+  const result = await deleteStoredUser(sessionUser.username, username.trim());
+  if (result.success) {
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/groups");
+  }
+  return result;
+}
+
+export async function resetUserPassword(
+  username: unknown,
+  newPassword: unknown
+) {
+  const sessionUser = await getAuthenticatedUser();
+  if (
+    !sessionUser ||
+    (sessionUser.role !== "admin" && sessionUser.role !== "owner")
+  ) {
+    return {
+      success: false,
+      message: "You do not have permission to reset this password.",
+    };
+  }
+
+  if (typeof username !== "string" || typeof newPassword !== "string") {
+    return {
+      success: false,
+      message: "Enter a valid username and password.",
+    };
+  }
+
+  const normalizedUsername = username.trim();
+  if (!normalizedUsername || !newPassword.trim()) {
+    return {
+      success: false,
+      message: "Username and new password are required.",
+    };
+  }
+
+  const users = await getStoredUsers();
+  const user = users[normalizedUsername];
+  if (!user) {
+    return {
+      success: false,
+      message: "User not found.",
+    };
+  }
+
+  if (
+    sessionUser.role === "owner" &&
+    (normalizeUserRole(user.role) !== "viewer" ||
+      user.ownerGroupId !== sessionUser.ownerGroupId)
+  ) {
+    return {
+      success: false,
+      message: "Owners can reset passwords only for Viewers in their group.",
+    };
+  }
+
+  user.password = await hashPassword(newPassword.trim());
+  await updateStoredUser(user);
+
+  return {
+    success: true,
+    message: `Password reset for ${normalizedUsername}.`,
+  };
+}
+
+export async function resetOwnPassword(
+  currentPassword: string,
+  newPassword: string
+) {
+  const sessionUser = await getAuthenticatedUser();
+  if (!sessionUser) {
+    return {
+      success: false,
+      message: "Please sign in before changing your password.",
+    };
+  }
+
+  const user = await getStoredUser(sessionUser.username);
+
+  if (!user) {
+    return {
+      success: false,
+      message: "User not found.",
+    };
+  }
+
+  if (!(await verifyPassword(currentPassword, user.password))) {
     return {
       success: false,
       message: "Current password is incorrect.",
@@ -138,10 +669,9 @@ export async function resetOwnPassword(
     };
   }
 
-  user.password = newPassword.trim();
-  users[username] = user;
-
-  writeUsers(users);
+  user.password = await hashPassword(newPassword.trim());
+  await updateStoredUser(user);
+  await createSession(user.username, user.password);
 
   return {
     success: true,

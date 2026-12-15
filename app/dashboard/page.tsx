@@ -1,15 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { getUser, type AppUser } from "@/app/lib/auth";
+import { useSyncExternalStore } from "react";
+import { getUser } from "@/app/lib/auth";
+import { getUserRoleLabel } from "@/app/lib/roles";
+import GroupMessages from "@/app/dashboard/GroupMessages";
+
+function subscribeToUser(callback: () => void) {
+  window.addEventListener("auth-changed", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("auth-changed", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
 
 export default function DashboardPage() {
-  const [user, setUser] = useState<AppUser | null>(null);
-
-  useEffect(() => {
-    setUser(getUser());
-  }, []);
+  const userSnapshot = useSyncExternalStore(
+    subscribeToUser,
+    () => window.localStorage.getItem("fpw_user"),
+    () => null
+  );
+  const user = userSnapshot ? getUser() : null;
 
   if (!user) {
     return (
@@ -31,9 +43,14 @@ export default function DashboardPage() {
       <div className="rounded-2xl bg-white p-6 shadow">
         <h1 className="text-2xl font-bold text-blue-900">Dashboard</h1>
         <p className="mt-2 text-gray-700">
-          Welcome, <strong>{user.username}</strong> ({user.role})
+          Welcome, <strong>{user.username}</strong> (
+          {getUserRoleLabel(user.role)})
         </p>
       </div>
+
+      {user.role === "owner" || user.role === "viewer" ? (
+        <GroupMessages role={user.role} />
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Link

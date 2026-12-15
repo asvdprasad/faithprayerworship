@@ -106,17 +106,19 @@ export default function WeatherBox() {
   }, []);
 
   return (
-    <div className="rounded-xl bg-white p-4 shadow">
-      <h3 className="mb-2 text-sm font-semibold text-gray-700">Weather</h3>
+    <div className="rounded-2xl border border-[#e5e3d9] bg-white p-5 shadow-sm">
+      <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#66806e]">
+        Local weather
+      </h2>
 
-      <p className="mb-2 text-xs text-gray-500">{weather.locationLabel}</p>
+      <p className="mt-2 text-xs text-[#89938b]">{weather.locationLabel}</p>
 
       {weather.error ? (
-        <p className="text-sm text-red-600">{weather.error}</p>
+        <p className="mt-3 text-sm text-[#9a4c45]">{weather.error}</p>
       ) : weather.temperature === undefined ? (
-        <p className="text-sm text-gray-600">Loading weather...</p>
+        <p className="mt-3 text-sm text-[#68756d]">Loading weather...</p>
       ) : (
-        <div className="space-y-1 text-sm text-gray-800">
+        <div className="mt-3 space-y-2 text-sm text-[#4e5d55]">
           <div>
             <span className="font-medium">Condition:</span>{" "}
             {weatherCodeToText(weather.weatherCode)}

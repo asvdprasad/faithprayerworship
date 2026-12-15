@@ -1,92 +1,109 @@
-"use client";
+import { redirect } from "next/navigation";
+import OwnerGroupSelector from "@/app/admin/OwnerGroupSelector";
+import PlanNavigation from "@/app/admin/PlanNavigation";
+import { getAllSongs } from "@/app/lib/worshipService";
+import { getAuthenticatedUser } from "@/app/lib/serverAuth";
+import { readOwnerGroups } from "@/app/lib/ownerGroups";
+import { getOwnerGroupPlan } from "@/app/lib/sharedWorshipPlans";
+import { readWorshipSongLanguageConfig } from "@/app/lib/worshipSongLanguages";
+import WorshipSongsSelector from "@/app/worship/WorshipSongsSelector";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import AuthGuard from "@/app/components/AuthGuard";
-import {
-  getMultiWeekPlan,
-  clearMultiWeekForWeek,
-  getSongTitleMap,
-} from "@/app/actions/songActions";
+type AdminPlanPageProps = {
+  searchParams: Promise<{
+    language?: string | string[];
+    group?: string | string[];
+  }>;
+};
 
-type MultiWeekPlan = Record<string, string[]>;
+function firstValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
 
-export default function AdminPlanPage() {
-  const username = "admin";
+export default async function AdminPlanPage({
+  searchParams,
+}: AdminPlanPageProps) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    redirect("/login");
+  }
+  if (user.role === "viewer") {
+    redirect("/plan");
+  }
 
-  const [plans, setPlans] = useState<MultiWeekPlan>({});
-  const [songTitleMap, setSongTitleMap] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState("");
+  const query = await searchParams;
+  const groups = await readOwnerGroups();
+  const requestedGroupId = firstValue(query.group);
+  const selectedGroup =
+    user.role === "admin"
+      ? groups.find((group) => group.id === requestedGroupId) ?? groups[0]
+      : groups.find((group) => group.id === user.ownerGroupId);
 
-  useEffect(() => {
-    async function loadData() {
-      const [planData, titleMap] = await Promise.all([
-        getMultiWeekPlan(username),
-        getSongTitleMap(),
-      ]);
+  if (!selectedGroup) {
+    return (
+      <p className="rounded-2xl bg-white p-6 text-gray-700 shadow">
+        No Owner Group is available yet.
+      </p>
+    );
+  }
 
-      setPlans(planData);
-      setSongTitleMap(titleMap);
-    }
-
-    loadData();
-  }, []);
-
-  const handleClearWeek = async (selectedWeek: string) => {
-    const result = await clearMultiWeekForWeek(username, selectedWeek);
-    setMessage(result.message);
-
-    if (result.success) {
-      const updated = await getMultiWeekPlan(username);
-      setPlans(updated);
-    }
-  };
+  const languageConfig = await readWorshipSongLanguageConfig();
+  const languageById = new Set(
+    languageConfig.languages.map((language) => language.id)
+  );
+  const fallbackLanguageId = languageById.has(
+    languageConfig.defaultLanguageId
+  )
+    ? languageConfig.defaultLanguageId
+    : languageConfig.languages[0]?.id;
+  const requestedLanguageId = firstValue(query.language);
+  const selectedLanguageId =
+    requestedLanguageId === "all"
+      ? "all"
+      : requestedLanguageId && languageById.has(requestedLanguageId)
+        ? requestedLanguageId
+        : fallbackLanguageId ?? "all";
+  const groupPlan = await getOwnerGroupPlan(selectedGroup.id);
 
   return (
-    <AuthGuard requiredRole="admin">
-      <div className="rounded-2xl bg-white p-6 shadow">
-        <h1 className="mb-4 text-2xl font-bold text-blue-900">
-          Manage Multi-Week Plan
+    <div className="space-y-4">
+      <header className="rounded-2xl bg-white p-6 shadow">
+        <h1 className="text-2xl font-bold text-blue-900">
+          {user.role === "admin"
+            ? "Manage Worship Plans"
+            : `Manage ${selectedGroup.name} Worship Plans`}
         </h1>
+        <p className="mt-2 text-sm text-gray-600">
+          {user.role === "admin"
+            ? "Choose an Owner Group to add or delete its future plans."
+            : "Add or delete future plans for your Owner Group."}
+        </p>
+      </header>
 
-        {message && <p className="mb-4 text-sm text-green-600">{message}</p>}
+      <PlanNavigation
+        activePlan="future"
+        groupId={selectedGroup.id}
+        languageId={selectedLanguageId}
+      />
 
-        <div className="space-y-4">
-          {Object.keys(plans).length === 0 ? (
-            <p className="text-gray-600">No admin multi-week plan added yet.</p>
-          ) : (
-            Object.entries(plans).map(([weekName, songs]) => (
-              <div key={weekName} className="rounded border p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-semibold text-blue-900">
-                    Week: {weekName}
-                  </h2>
+      {user.role === "admin" ? (
+        <OwnerGroupSelector
+          groups={groups}
+          selectedGroupId={selectedGroup.id}
+          selectedLanguageId={selectedLanguageId}
+          path="/admin/plan"
+        />
+      ) : null}
 
-                  <button
-                    onClick={() => handleClearWeek(weekName)}
-                    className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
-                  >
-                    Clear Selection
-                  </button>
-                </div>
-
-                <ul className="mt-3 space-y-2 text-gray-700">
-                  {songs.map((slug, index) => (
-                    <li key={index}>
-                      <Link
-                        href={`/worship/${slug}`}
-                        className="text-blue-700 hover:underline"
-                      >
-                        • {songTitleMap[slug] || slug}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    </AuthGuard>
+      <WorshipSongsSelector
+        songs={await getAllSongs()}
+        languages={languageConfig.languages}
+        selectedLanguageId={selectedLanguageId}
+        mode="manage-future"
+        groupId={selectedGroup.id}
+        groupName={selectedGroup.name}
+        isAdmin={user.role === "admin"}
+        futurePlans={groupPlan.futureWeeks}
+      />
+    </div>
   );
 }

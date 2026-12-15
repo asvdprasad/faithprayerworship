@@ -1,0 +1,25 @@
+{
+  "defaultLanguageId": "english",
+  "languages": [
+    { "id": "english", "label": "English" },
+    { "id": "hindi", "label": "Hindi" },
+    { "id": "telugu", "label": "Telugu" },
+    { "id": "tamil", "label": "Tamil" }
+  ],
+  "songLanguages": {
+    "above-all-powers": "english",
+    "all-creatures-of-our-god": "english",
+    "all-to-jesus": "english",
+    "amazing-grace": "english",
+    "angels-we-have-heard": "english",
+    "as-the-deer-panteth": "english",
+    "at-the-cross": "english",
+    "awesome-god": "english",
+    "i-worship-you---copy": "english",
+    "i-worship-you": "english",
+    "lord-i-need-you---copy": "english",
+    "lord-i-need-you": "english",
+    "what-a-beautiful-name---copy": "english",
+    "what-a-beautiful-name": "english"
+  }
+}

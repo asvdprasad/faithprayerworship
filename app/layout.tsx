@@ -1,348 +1,143 @@
+import Image from "next/image";
 import Link from "next/link";
 import "./globals.css";
-import TopBarSearch from "./components/TopBarSearch";
 import DateTimeBox from "./components/DateTimeBox";
-import SmallInfoBox from "./components/SmallInfoBox";
-import WeatherBox from "./components/WeatherBox";
-import UserSessionBox from "./components/UserSessionBox";
+import ContextualSidebar from "./components/ContextualSidebar";
 import RoleBasedMenu from "./components/RoleBasedMenu";
+import TopBarSearch from "./components/TopBarSearch";
+import UserSessionBox from "./components/UserSessionBox";
+import WeatherBox from "./components/WeatherBox";
+import MyChurchCard from "./components/MyChurchCard";
+import { getAuthenticatedUser } from "./lib/serverAuth";
+import { readChurchUrl } from "./lib/churchSettings";
+import { listSongLanguages } from "./lib/songLanguageRepository";
 
 export const metadata = {
   title: "Faith Prayer Worship",
   description: "Faith, prayer, worship, and spiritual notes",
 };
 
-function DesktopMenu() {
-  return (
-    <nav className="space-y-2">
-      <Link href="/" className="block rounded px-3 py-2 hover:bg-white/20">
-        Home
-      </Link>
-
-      <Link
-        href="/articles"
-        className="block rounded px-3 py-2 hover:bg-white/20"
-      >
-        Articles
-      </Link>
-
-      <Link
-        href="/prayer-notes"
-        className="block rounded px-3 py-2 hover:bg-white/20"
-      >
-        Prayer Notes
-      </Link>
-
-      <Link
-        href="/media"
-        className="block rounded px-3 py-2 hover:bg-white/20"
-      >
-        Media
-      </Link>
-
-      <Link
-        href="/login"
-        className="block rounded px-3 py-2 hover:bg-white/20"
-      >
-        Login
-      </Link>
-
-      <div className="mt-4 rounded px-3 py-2 font-medium text-white">
-        User Dashboard
-      </div>
-
-      <div className="ml-4 space-y-1 border-l border-white/30 pl-3">
-        <Link
-          href="/dashboard"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          User Dashboard
-        </Link>
-
-        <Link
-          href="/worship"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Worship Songs
-        </Link>
-
-        <Link
-          href="/worship/current-week"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Current Week Plan
-        </Link>
-
-        <Link
-          href="/plan"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Multi-Week Plan
-        </Link>
-      </div>
-
-      <div className="mt-4 rounded px-3 py-2 font-medium text-white">
-        Admin Dashboard
-      </div>
-
-      <div className="ml-4 space-y-1 border-l border-white/30 pl-3">
-        <Link
-          href="/admin/dashboard"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Admin Dashboard
-        </Link>
-
-        <Link
-          href="/worship/add-song"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Add Worship Song
-        </Link>
-
-        <Link
-          href="/admin/songs"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Manage Songs
-        </Link>
-
-        <Link
-          href="/admin/current-week"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Manage Current Week
-        </Link>
-
-        <Link
-          href="/admin/plan"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Manage Multi-Week Plan
-        </Link>
-
-        <Link
-          href="/admin/users"
-          className="block rounded px-3 py-2 text-sm hover:bg-white/20"
-        >
-          Users
-        </Link>
-      </div>
-    </nav>
-  );
-}
-
-function MobileMenu() {
-  return (
-    <nav className="space-y-2">
-      <Link href="/" className="block rounded px-3 py-2 hover:bg-blue-50">
-        Home
-      </Link>
-
-      <Link
-        href="/articles"
-        className="block rounded px-3 py-2 hover:bg-blue-50"
-      >
-        Articles
-      </Link>
-
-      <Link
-        href="/prayer-notes"
-        className="block rounded px-3 py-2 hover:bg-blue-50"
-      >
-        Prayer Request
-      </Link>
-
-      <Link
-        href="/media"
-        className="block rounded px-3 py-2 hover:bg-blue-50"
-      >
-        Media
-      </Link>
-
-      <Link
-        href="/login"
-        className="block rounded px-3 py-2 hover:bg-blue-50"
-      >
-        Login
-      </Link>
-
-      <div className="mt-4 rounded px-3 py-2 font-medium text-blue-900">
-        User Dashboard
-      </div>
-
-      <div className="ml-4 space-y-1 border-l border-blue-200 pl-3">
-        <Link
-          href="/dashboard"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          User Dashboard
-        </Link>
-
-        <Link
-          href="/worship"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Worship Songs
-        </Link>
-
-        <Link
-          href="/worship/current-week"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Current Week Plan
-        </Link>
-
-        <Link
-          href="/plan"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Multi-Week Plan
-        </Link>
-      </div>
-
-      <div className="mt-4 rounded px-3 py-2 font-medium text-blue-900">
-        Admin Dashboard
-      </div>
-
-      <div className="ml-4 space-y-1 border-l border-blue-200 pl-3">
-        <Link
-          href="/admin/dashboard"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Admin Dashboard
-        </Link>
-
-        <Link
-          href="/worship/add-song"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Add Worship Song
-        </Link>
-
-        <Link
-          href="/admin/songs"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Manage Songs
-        </Link>
-
-        <Link
-          href="/admin/current-week"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Manage Current Week
-        </Link>
-
-        <Link
-          href="/admin/plan"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Manage Multi-Week Plan
-        </Link>
-
-        <Link
-          href="/admin/users"
-          className="block rounded px-3 py-2 text-sm hover:bg-blue-50"
-        >
-          Users
-        </Link>
-      </div>
-    </nav>
-  );
-}
-
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const user = await getAuthenticatedUser();
+  const languages = await listSongLanguages();
+  const churchUrl = readChurchUrl();
+  const ownerChannel =
+    user?.role === "owner" && user.youtubeChannelUrl
+      ? { username: user.username, url: user.youtubeChannelUrl }
+      : undefined;
+
   return (
     <html lang="en">
-      <body className="min-h-screen bg-gradient-to-b from-sky-50 via-blue-50 to-amber-50 text-gray-900">
-        <div className="min-h-screen flex flex-col">
-          <header className="sticky top-0 z-30 border-b border-white/20 bg-gradient-to-r from-sky-600 via-blue-500 to-amber-300 px-4 py-3 text-white shadow md:px-6">
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h1 className="text-2xl font-bold tracking-tight">
-                    Faith Prayer Worship
-                  </h1>
-                  <p className="text-xs text-white/90 md:text-sm">
-                    A place of hope, prayer, worship, and spiritual encouragement
-                  </p>
-                </div>
+      <body className="min-h-screen bg-[#f7f6f1] text-[#24352f] antialiased">
+        <div className="flex min-h-screen flex-col">
+          <a
+            href="#main-content"
+            className="sr-only z-50 rounded-md bg-white p-3 text-[#193f38] focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+          >
+            Skip to content
+          </a>
 
-                <div className="flex flex-col gap-2 md:w-auto md:flex-row md:items-center">
-                  <TopBarSearch />
+          <header className="sticky top-0 z-30 border-b border-[#e7e5dc] bg-[#fffefa]/95 shadow-sm backdrop-blur">
+            <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-center justify-between gap-3">
+                <Link
+                  href="/"
+                  className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#426f5c]"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#e8efe7] text-[#315d4d]">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="h-6 w-6"
+                      fill="none"
+                    >
+                      <path
+                        d="M12 3v18M6 9h12"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeWidth="2"
+                      />
+                    </svg>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-base font-bold tracking-tight text-[#233c33] sm:text-xl">
+                      Faith Prayer Worship
+                    </span>
+                    <span className="hidden text-xs text-[#68756d] sm:block">
+                      Hope, reflection, and worship for everyday life
+                    </span>
+                  </span>
+                </Link>
+
+                <div className="flex items-center gap-2 xl:hidden">
+                  <UserSessionBox />
+                  <details className="relative">
+                    <summary className="cursor-pointer list-none rounded-xl border border-[#dce3db] bg-white px-3 py-2 text-sm font-medium text-[#315d4d] hover:bg-[#f2f5f0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#426f5c]">
+                      Menu
+                    </summary>
+                    <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-[#e7e5dc] bg-white p-3 shadow-xl">
+                      <RoleBasedMenu mobile ownerChannel={ownerChannel} />
+                    </div>
+                  </details>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:justify-end">
+                <div className="hidden xl:block">
+                  <RoleBasedMenu ownerChannel={ownerChannel} />
+                </div>
+                <TopBarSearch />
+                <div className="hidden xl:block">
                   <UserSessionBox />
                 </div>
               </div>
             </div>
           </header>
 
-          <div className="relative w-full overflow-hidden">
-            <img
-              src="/images/faith-banner.png"
-              alt="Faith Prayer Worship Banner"
-              className="h-[230px] w-full object-cover object-center md:h-[340px]"
+          <section
+            aria-label="Faith Prayer Worship"
+            className="relative isolate h-[120px] overflow-hidden"
+          >
+            <Image
+              src="/images/faith-prayer-worship-sunset.png"
+              alt="People praying and worshipping at sunset"
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-[center_25%]"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-sky-500/15 via-transparent to-amber-100/20" />
-            <div className="absolute inset-0 flex items-end justify-center p-4 md:p-8">
-              <div className="rounded-2xl bg-white/20 px-4 py-3 text-center text-white shadow-lg backdrop-blur md:px-6">
-                <h2 className="text-lg font-bold md:text-3xl">
-                  Faith • Prayer • Worship
-                </h2>
-                <p className="mt-1 text-xs md:text-sm">
-                  Hope-filled worship for every day and every season
-                </p>
-              </div>
+          </section>
+
+          <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[14rem_minmax(0,1fr)_17rem] lg:gap-8">
+            <main
+              id="main-content"
+              className="order-1 min-w-0 lg:order-2 lg:col-start-2 lg:row-start-1"
+            >
+              {children}
+            </main>
+
+            <ContextualSidebar languages={languages} />
+
+            <aside
+              aria-label="Today"
+              className="order-3 grid content-start gap-4 sm:grid-cols-2 lg:col-start-3 lg:row-start-1 lg:block lg:space-y-4"
+            >
+              <DateTimeBox />
+              <WeatherBox />
+              <MyChurchCard url={churchUrl} />
+            </aside>
+          </div>
+
+          <footer className="border-t border-[#e7e5dc] bg-[#fffefa]">
+            <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-sm text-[#68756d] sm:px-6 md:flex-row md:items-center md:justify-between">
+              <p className="font-medium text-[#315d4d]">Faith Prayer Worship</p>
+              <p>A welcoming place for faith, prayer, and worship.</p>
             </div>
-          </div>
-
-          <div className="md:hidden border-b border-blue-100 bg-white/90 p-3">
-            <details>
-              <summary className="cursor-pointer font-semibold text-blue-900">
-                Menu
-              </summary>
-
-              <div className="mt-3 text-blue-900">
-                <RoleBasedMenu mobile />
-              </div>
-            </details>
-          </div>
-
-          <div className="flex flex-1 flex-col md:flex-row">
-          <aside className="hidden overflow-y-auto border-r border-white/30 bg-gradient-to-b from-sky-700 via-blue-700 to-sky-800 p-4 text-white md:block md:w-64 md:shrink-0">
-            <h2 className="mb-4 text-lg font-semibold">Menu</h2>
-            <RoleBasedMenu />
-          </aside>
-
-            <div className="flex flex-1 flex-col md:flex-row">
-              <div className="flex min-w-0 flex-1 flex-col">
-                <main className="flex-1 overflow-y-auto p-4 md:p-6">
-                  {children}
-                </main>
-              </div>
-
-              <aside className="w-full border-t border-blue-100 bg-white/65 p-4 backdrop-blur md:w-72 md:shrink-0 md:overflow-y-auto md:border-l md:border-t-0">
-                <div className="space-y-4">
-                  <DateTimeBox />
-                  <WeatherBox />
-
-                  <SmallInfoBox
-                    title="Future Box 1"
-                    content="Reserved for future use"
-                  />
-
-                  <SmallInfoBox
-                    title="Future Box 2"
-                    content="Reserved for future use"
-                  />
-                </div>
-              </aside>
-            </div>
-          </div>
+          </footer>
         </div>
       </body>
     </html>

@@ -1,8 +1,11 @@
-export type UserRole = "admin" | "user";
+import { normalizeUserRole, type UserRole } from "./roles";
+
+export type { UserRole } from "./roles";
 
 export type AppUser = {
   username: string;
   role: UserRole;
+  ownerGroupId?: string;
 };
 
 const STORAGE_KEY = "fpw_user";
@@ -25,7 +28,38 @@ export function getUser(): AppUser | null {
   }
 
   try {
-    return JSON.parse(raw) as AppUser;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("username" in parsed) ||
+      typeof parsed.username !== "string" ||
+      !("role" in parsed)
+    ) {
+      return null;
+    }
+
+    const role = normalizeUserRole(parsed.role);
+    if (!role) {
+      return null;
+    }
+
+    if (role !== "admin") {
+      if (
+        !("ownerGroupId" in parsed) ||
+        typeof parsed.ownerGroupId !== "string"
+      ) {
+        return null;
+      }
+
+      return {
+        username: parsed.username,
+        role,
+        ownerGroupId: parsed.ownerGroupId,
+      };
+    }
+
+    return { username: parsed.username, role };
   } catch {
     return null;
   }

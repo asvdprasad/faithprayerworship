@@ -38,7 +38,6 @@ export default function ResetPasswordPage() {
 
     startTransition(async () => {
       const result = await resetOwnPassword(
-        user.username,
         currentPassword,
         newPassword
       );

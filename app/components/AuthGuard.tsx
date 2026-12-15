@@ -6,7 +6,7 @@ import { getUser, type AppUser, type UserRole } from "@/app/lib/auth";
 
 type AuthGuardProps = {
   children: React.ReactNode;
-  requiredRole?: UserRole;
+  requiredRole?: UserRole | UserRole[];
 };
 
 export default function AuthGuard({
@@ -40,7 +40,13 @@ export default function AuthGuard({
     );
   }
 
-  if (requiredRole && user.role !== requiredRole) {
+  const allowedRoles = Array.isArray(requiredRole)
+    ? requiredRole
+    : requiredRole
+      ? [requiredRole]
+      : [];
+
+  if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
     return (
       <div className="rounded-2xl bg-white p-6 shadow">
         <h1 className="text-2xl font-bold text-red-700">Access Denied</h1>

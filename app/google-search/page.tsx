@@ -3,6 +3,8 @@ import {
   searchSongs,
   searchCurrentWeekSongs,
 } from "../lib/worshipService";
+import { getReadableOwnerGroupIds } from "@/app/lib/serverAuth";
+import { readOwnerGroups } from "@/app/lib/ownerGroups";
 
 export default async function GoogleSearchPage({
   searchParams,
@@ -12,8 +14,13 @@ export default async function GoogleSearchPage({
   const params = await searchParams;
   const query = params.q?.trim() || "";
 
-  const worshipMatches = query ? searchSongs(query) : [];
-  const currentWeekMatches = query ? await searchCurrentWeekSongs(query) : [];
+  const worshipMatches = query ? await searchSongs(query) : [];
+  const groupIds = await getReadableOwnerGroupIds();
+  const currentWeekMatches = query
+    ? await searchCurrentWeekSongs(query, groupIds)
+    : [];
+  const groups = await readOwnerGroups();
+  const groupNames = new Map(groups.map((group) => [group.id, group.name]));
   const googleUrl = query
     ? `https://www.google.com/search?q=${encodeURIComponent(query)}`
     : "";
@@ -84,11 +91,14 @@ export default async function GoogleSearchPage({
               {currentWeekMatches.filter(Boolean).map((song) => (
                 <div key={song.slug} className="rounded border p-4">
                   <Link
-                    href={`/worship/current-week/${song.slug}`}
+                    href={`/worship/current-week/${encodeURIComponent(song.slug)}?group=${encodeURIComponent(song.groupId)}`}
                     className="text-lg font-semibold text-blue-700"
                   >
                     {song.title}
                   </Link>
+                  <p className="text-xs text-gray-500">
+                    {groupNames.get(song.groupId) ?? "Owner Group"}
+                  </p>
                   <p className="mt-2 line-clamp-2 text-sm text-gray-600">
                     {song.lyrics}
                   </p>

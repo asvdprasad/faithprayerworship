@@ -1,15 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { getUser, type AppUser } from "@/app/lib/auth";
 
 type MenuProps = {
   mobile?: boolean;
+  ownerChannel?: { username: string; url: string };
 };
 
-export default function RoleBasedMenu({ mobile = false }: MenuProps) {
+export default function RoleBasedMenu({ mobile = false, ownerChannel }: MenuProps) {
   const [user, setUser] = useState<AppUser | null>(null);
+  const pathname = usePathname();
+  const manageMenuRef = useRef<HTMLDetailsElement>(null);
+
+  const closeContainingMenus = (event: MouseEvent<HTMLAnchorElement>) => {
+    let details = event.currentTarget.closest("details");
+
+    while (details) {
+      details.open = false;
+      details = details.parentElement?.closest("details") ?? null;
+    }
+  };
 
   useEffect(() => {
     const syncUser = () => {
@@ -17,7 +30,6 @@ export default function RoleBasedMenu({ mobile = false }: MenuProps) {
     };
 
     syncUser();
-
     window.addEventListener("auth-changed", syncUser);
     window.addEventListener("storage", syncUser);
 
@@ -27,110 +39,119 @@ export default function RoleBasedMenu({ mobile = false }: MenuProps) {
     };
   }, []);
 
-  const mainLinkClass = mobile
-    ? "block rounded px-3 py-2 hover:bg-blue-50"
-    : "block rounded px-3 py-2 hover:bg-white/20";
+  useEffect(() => {
+    const closeOnOutsideClick = (event: globalThis.MouseEvent) => {
+      const menu = manageMenuRef.current;
+      if (menu && event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    };
 
-  const sectionTitleClass = mobile
-    ? "mt-4 rounded px-3 py-2 font-medium text-blue-900"
-    : "mt-4 rounded px-3 py-2 font-medium text-white";
+    document.addEventListener("click", closeOnOutsideClick);
+    return () => document.removeEventListener("click", closeOnOutsideClick);
+  }, []);
 
-  const sectionWrapClass = mobile
-    ? "ml-4 space-y-1 border-l border-blue-200 pl-3"
-    : "ml-4 space-y-1 border-l border-white/30 pl-3";
-
-  const subLinkClass = mobile
-    ? "block rounded px-3 py-2 text-sm hover:bg-blue-50"
-    : "block rounded px-3 py-2 text-sm hover:bg-white/20";
+  const navClass = mobile
+    ? "flex flex-col gap-1"
+    : "flex items-center gap-1 whitespace-nowrap";
+  const linkClass = mobile
+    ? "block rounded-xl px-3 py-2.5 text-sm font-medium text-[#365347] hover:bg-[#f1f5ef]"
+    : "rounded-xl px-3 py-2 text-sm font-medium text-[#4c5c53] transition hover:bg-[#f1f5ef] hover:text-[#254c3e]";
+  const adminPanelClass = mobile
+    ? "mt-1 flex flex-col border-l border-[#dce5da] pl-2"
+    : "absolute right-0 top-full z-40 mt-2 flex w-60 flex-col rounded-2xl border border-[#e7e5dc] bg-white p-2 shadow-xl";
+  const manageLinks = [
+    ...(user?.role === "admin"
+      ? [
+          { href: "/admin/dashboard", label: "Overview" },
+          { href: "/admin/groups", label: "Manage Owner Groups" },
+          { href: "/admin/church", label: "My Church settings" },
+        ]
+      : []),
+    ...(user?.role === "owner" || user?.role === "admin"
+      ? [
+          {
+            href: "/admin/current-week",
+            label: "Manage worship plans",
+          },
+          { href: "/worship/add-song", label: "Add songs" },
+        ]
+      : []),
+    ...(user?.role === "admin"
+      ? [
+          { href: "/admin/songs", label: "Manage song library" },
+          { href: "/admin/users", label: "Manage users" },
+        ]
+      : []),
+    ...(user?.role === "owner"
+      ? [
+          { href: "/admin/users", label: "Manage Viewers" },
+          { href: "/settings/youtube", label: "YouTube channel settings" },
+        ]
+      : []),
+    { href: "/reset-password", label: "Change password" },
+  ];
 
   return (
-    <nav className="space-y-2">
-      <Link href="/" className={mainLinkClass}>
+    <nav aria-label="Main navigation" className={navClass}>
+      <Link href="/" className={linkClass} onClick={closeContainingMenus}>
         Home
       </Link>
-
-      <Link href="/articles" className={mainLinkClass}>
-        Articles
+      <Link href="/worship" className={linkClass} onClick={closeContainingMenus}>
+        Songs
       </Link>
-
-      <Link href="/prayer-notes" className={mainLinkClass}>
-        Prayer Request
+      <Link
+        href="/worship/current-week"
+        className={linkClass}
+        onClick={closeContainingMenus}
+      >
+        This week
       </Link>
-
-      <Link href="/media" className={mainLinkClass}>
-        Media
+      <Link href="/plan" className={linkClass} onClick={closeContainingMenus}>
+        Future plans
       </Link>
+      {user?.role === "owner" && user.username === ownerChannel?.username ? (
+        <a
+          href={ownerChannel.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
+          onClick={closeContainingMenus}
+        >
+          My YouTube channel
+        </a>
+      ) : null}
 
-      {!user && (
-        <Link href="/login" className={mainLinkClass}>
-          Login
-        </Link>
-      )}
-
-      {user?.role === "user" && (
-        <>
-          <div className={sectionTitleClass}>User Dashboard</div>
-
-          <div className={sectionWrapClass}>
-            <Link href="/dashboard" className={subLinkClass}>
-              User Dashboard
-            </Link>
-
-            <Link href="/worship" className={subLinkClass}>
-              Worship Songs
-            </Link>
-
-            <Link href="/worship/current-week" className={subLinkClass}>
-              Current Week Plan
-            </Link>
-
-            <Link href="/plan" className={subLinkClass}>
-              Multi-Week Plan
-            </Link>
-
-            <Link href="/reset-password" className={subLinkClass}>
-              Reset Password
-            </Link>
-
+      {user ? (
+        <details
+          key={pathname}
+          ref={manageMenuRef}
+          className={mobile ? "mt-1" : "group relative"}
+        >
+          <summary
+            className={`${linkClass} cursor-pointer list-none ${
+              mobile ? "font-semibold" : ""
+            }`}
+          >
+            Manage
+            <span aria-hidden="true" className="ml-1 text-xs">
+              ▾
+            </span>
+          </summary>
+          <div className={adminPanelClass}>
+            {manageLinks.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                className={linkClass}
+                onClick={closeContainingMenus}
+              >
+                {label}
+              </Link>
+            ))}
           </div>
-        </>
-      )}
-
-      {user?.role === "admin" && (
-        <>
-          <div className={sectionTitleClass}>Admin Dashboard</div>
-
-          <div className={sectionWrapClass}>
-            <Link href="/admin/dashboard" className={subLinkClass}>
-              Admin Dashboard
-            </Link>
-
-            <Link href="/worship" className={subLinkClass}>
-              Worship Songs
-            </Link>
-
-            <Link href="/worship/add-song" className={subLinkClass}>
-              Add Worship Song
-            </Link>
-
-            <Link href="/admin/current-week" className={subLinkClass}>
-              Manage Current Week
-            </Link>
-
-            <Link href="/admin/plan" className={subLinkClass}>
-              Manage Multi-Week Plan
-            </Link>
-
-            <Link href="/admin/users" className={subLinkClass}>
-              Add Users
-            </Link>
-
-            <Link href="/reset-password" className={subLinkClass}>
-              Reset Password
-            </Link>            
-          </div>
-        </>
-      )}
+        </details>
+      ) : null}
     </nav>
   );
 }

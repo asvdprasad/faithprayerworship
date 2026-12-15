@@ -1,154 +1,80 @@
-import fs from "fs";
-import path from "path";
-import { cookies } from "next/headers";
+import "server-only";
 
-const worshipSongsDirectory = path.join(process.cwd(), "data", "WorshipSongs");
-const CURRENT_WEEK_COOKIE = "current-week-selection";
+import { listDatabaseSongs } from "@/app/lib/songRepository";
+import { toTextSongSlug } from "@/app/lib/worshipSongsJson";
+import { getOwnerGroupPlan } from "@/app/lib/sharedWorshipPlans";
 
-function toSlug(fileName: string) {
-  return fileName
-    .replace(/\.txt$/i, "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "-");
+async function getWorshipSongRecords() {
+  return (await listDatabaseSongs()).filter((song) => song.isActive).map((song) => ({
+    slug: song.slug,
+    title: song.title,
+    languageId: song.languageId,
+    lyrics: song.formattedLyrics,
+    chordNotes: song.chordNotes,
+    chordSheet: song.chordSheet,
+    deletionTarget: song.deletionTarget,
+  }));
 }
 
-export function getAllSongs() {
-  if (!fs.existsSync(worshipSongsDirectory)) {
-    return [];
-  }
-
-  const fileNames = fs.readdirSync(worshipSongsDirectory);
-
-  return fileNames
-    .filter((fileName) => fileName.toLowerCase().endsWith(".txt"))
-    .map((fileName) => ({
-      slug: toSlug(fileName),
-      fileName,
-      title: fileName.replace(/\.txt$/i, ""),
-    }));
-}
-
-export function getSongContent(slug: string) {
-  if (!fs.existsSync(worshipSongsDirectory)) {
-    return null;
-  }
-
-  const fileNames = fs.readdirSync(worshipSongsDirectory);
-  const file = fileNames.find((fileName) => toSlug(fileName) === slug);
-
-  if (!file) {
-    return null;
-  }
-
-  const fullPath = path.join(worshipSongsDirectory, file);
-  const content = fs.readFileSync(fullPath, "utf8");
-
-  return {
-    title: file.replace(/\.txt$/i, ""),
-    lyrics: content,
-  };
-}
-
-export async function getCurrentWeekSelection(): Promise<string[]> {
-  const cookieStore = await cookies();
-  const raw = cookieStore.get(CURRENT_WEEK_COOKIE)?.value;
-
-  if (!raw) {
-    return [];
-  }
-
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
-}
-
-export async function saveCurrentWeekSelection(
-  slugs: string[]
-): Promise<void> {
-  const cookieStore = await cookies();
-
-  cookieStore.set(CURRENT_WEEK_COOKIE, JSON.stringify(slugs), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
-}
-
-export async function clearCurrentWeekSelection(): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.delete(CURRENT_WEEK_COOKIE);
-}
-
-export async function getCurrentWeekSongContent(slug: string) {
-  const selected = await getCurrentWeekSelection();
-
-  if (!selected.includes(slug)) {
-    return null;
-  }
-
-  return getSongContent(slug);
-}
-
-export async function searchCurrentWeekSongs(query: string) {
-  const normalizedQuery = query.trim().toLowerCase();
-
-  if (!normalizedQuery) return [];
-
-  const selected = await getCurrentWeekSelection();
-
-  const songs = selected
-    .map((slug) => {
-      const song = getSongContent(slug);
-      if (!song) return null;
-
-      return {
-        slug,
-        title: song.title,
-        lyrics: song.lyrics,
-      };
+export async function getAllSongs() {
+  return (await getWorshipSongRecords()).map(
+    ({ slug, title, languageId, deletionTarget }) => ({
+      slug, title, languageId, deletionTarget,
     })
-    .filter(
-      (song): song is { slug: string; title: string; lyrics: string } =>
-        song !== null
-    );
-
-  return songs.filter(
-    (song) =>
-      song.title.toLowerCase().includes(normalizedQuery) ||
-      song.lyrics.toLowerCase().includes(normalizedQuery)
   );
 }
 
-export function searchSongs(query: string) {
+export async function getSongContent(slug: string) {
+  const songs = await getWorshipSongRecords();
+  const song = songs.find((record) => record.slug === slug) ??
+    songs.find((record) => toTextSongSlug(record.title) === slug);
+  return song ? {
+    slug: song.slug,
+    title: song.title,
+    lyrics: song.lyrics,
+    chordNotes: song.chordNotes,
+    chordSheet: song.chordSheet,
+  } : null;
+}
+
+export async function getCurrentWeekSelection(groupId: string): Promise<string[]> {
+  return (await getOwnerGroupPlan(groupId)).currentWeek;
+}
+
+export async function getCurrentWeekSongContent(slug: string, groupId: string) {
+  const selected = await getCurrentWeekSelection(groupId);
+  const song = await getSongContent(slug);
+  if (!song || !selected.some((selectedSlug) =>
+    selectedSlug === slug || selectedSlug === song.slug ||
+    selectedSlug === toTextSongSlug(song.title)
+  )) return null;
+  return song;
+}
+
+export async function searchCurrentWeekSongs(query: string, groupIds: string[]) {
   const normalizedQuery = query.trim().toLowerCase();
-
-  if (!normalizedQuery || !fs.existsSync(worshipSongsDirectory)) {
-    return [];
+  if (!normalizedQuery) return [];
+  const songsBySlug = new Map<string, Awaited<ReturnType<typeof getWorshipSongRecords>>[number]>();
+  for (const song of await getWorshipSongRecords()) {
+    songsBySlug.set(song.slug, song);
+    songsBySlug.set(toTextSongSlug(song.title), song);
   }
-
-  const fileNames = fs.readdirSync(worshipSongsDirectory);
-
-  return fileNames
-    .filter((fileName) => fileName.toLowerCase().endsWith(".txt"))
-    .map((fileName) => {
-      const fullPath = path.join(worshipSongsDirectory, fileName);
-      const content = fs.readFileSync(fullPath, "utf8");
-
-      return {
-        slug: toSlug(fileName),
-        title: fileName.replace(/\.txt$/i, ""),
-        lyrics: content,
-      };
+  const plans = await Promise.all(groupIds.map((groupId) => getOwnerGroupPlan(groupId)));
+  return plans.flatMap((plan, index) =>
+    plan.currentWeek.flatMap((slug) => {
+      const song = songsBySlug.get(slug);
+      if (!song || (!song.title.toLowerCase().includes(normalizedQuery) &&
+          !song.lyrics.toLowerCase().includes(normalizedQuery))) return [];
+      return [{ ...song, groupId: groupIds[index] }];
     })
-    .filter(
-      (song) =>
-        song.title.toLowerCase().includes(normalizedQuery) ||
-        song.lyrics.toLowerCase().includes(normalizedQuery)
-    );
+  );
+}
+
+export async function searchSongs(query: string) {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (!normalizedQuery) return [];
+  return (await getWorshipSongRecords()).filter((song) =>
+    song.title.toLowerCase().includes(normalizedQuery) ||
+    song.lyrics.toLowerCase().includes(normalizedQuery)
+  );
 }
