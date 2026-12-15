@@ -40,6 +40,23 @@ development requires `LOCAL_DATABASE_URL`; production requires `DATABASE_URL`.
 This keeps local development from accidentally connecting to the production
 Neon database while using the same `pg` client for both environments.
 
+For a Vercel Preview that must use the existing pre-production database instead
+of an automatically provisioned Neon preview branch, configure both variables
+for **Preview** and restrict them to the intended Git branch:
+
+- `PREVIEW_DATABASE_TARGET=preprod`
+- `PREPROD_DATABASE_URL`: the pooled URL for the pre-production Neon branch
+  and database; store it as a Secret.
+
+Redeploy that branch after setting the variables. If the target is enabled but
+the URL is missing, the app fails rather than connecting to another database.
+Enable access to Vercel system environment variables so the app can verify
+that it is running in Preview.
+Other previews continue using `DATABASE_URL`; Production always uses its
+Production-scoped `DATABASE_URL`. Preview changes affect the shared
+pre-production database, so use test data and never put production credentials
+in the pre-production variable.
+
 To use the local PostgreSQL 17 service on port 5432, create the application
 database from PowerShell:
 
