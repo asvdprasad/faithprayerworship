@@ -41,7 +41,7 @@ export default async function RootLayout({
             Skip to content
           </a>
 
-          <header className="sticky top-0 z-30 border-b border-[#e7e5dc] bg-[#fffefa]/95 shadow-sm backdrop-blur">
+          <header className="site-header sticky top-0 z-30 border-b border-[#e7e5dc] bg-[#fffefa]/95 shadow-sm backdrop-blur">
             <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-center justify-between gap-3">
                 <Link
@@ -133,9 +133,18 @@ export default async function RootLayout({
           </div>
 
           <footer className="border-t border-[#e7e5dc] bg-[#fffefa]">
-            <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-sm text-[#68756d] sm:px-6 md:flex-row md:items-center md:justify-between">
-              <p className="font-medium text-[#315d4d]">Faith Prayer Worship</p>
-              <p>A welcoming place for faith, prayer, and worship.</p>
+            <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 text-sm text-[#68756d] sm:px-6">
+              <Image
+                src="/images/paas-logo.png"
+                alt="PAAS logo"
+                width={84}
+                height={56}
+                className="shrink-0 mix-blend-multiply"
+              />
+              <div className="flex flex-1 flex-col gap-1 md:flex-row md:items-center md:justify-between">
+                <p className="font-medium text-[#315d4d]">Faith Prayer Worship</p>
+                <p>A welcoming place for faith, prayer, and worship.</p>
+              </div>
             </div>
           </footer>
         </div>

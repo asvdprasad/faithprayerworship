@@ -14,7 +14,7 @@ export default function SongLyrics({ lyrics, chordNotes, chordSheet }: SongLyric
   const hasChordSheet = Boolean(chordSheet.trim());
 
   return (
-    <div>
+    <div data-song-lyrics>
       <div role="group" aria-label="Song display" className="mb-4 flex flex-wrap gap-2">
         <button
           type="button"

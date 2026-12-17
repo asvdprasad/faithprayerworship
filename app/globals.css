@@ -22,3 +22,9 @@ body {
   background: #dce8dd;
   color: #193f38;
 }
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  body:has([data-song-lyrics]) .site-header {
+    position: static;
+  }
+}
