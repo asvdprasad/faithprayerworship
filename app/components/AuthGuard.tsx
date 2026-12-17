@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { getUser, type AppUser, type UserRole } from "@/app/lib/auth";
+import { useSyncExternalStore } from "react";
+import { getUser, getUserSnapshot, subscribeToUser, type UserRole } from "@/app/lib/auth";
 
 type AuthGuardProps = {
   children: React.ReactNode;
@@ -13,18 +13,16 @@ export default function AuthGuard({
   children,
   requiredRole,
 }: AuthGuardProps) {
-  const [user, setUser] = useState<AppUser | null>(null);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    setUser(getUser());
-    setReady(true);
-  }, []);
-
-  if (!ready) {
+  const userSnapshot = useSyncExternalStore(
+    subscribeToUser,
+    getUserSnapshot,
+    () => undefined
+  );
+  if (userSnapshot === undefined) {
     return <div className="rounded-xl bg-white p-4 shadow">Loading...</div>;
   }
 
+  const user = userSnapshot ? getUser() : null;
   if (!user) {
     return (
       <div className="rounded-2xl bg-white p-6 shadow">

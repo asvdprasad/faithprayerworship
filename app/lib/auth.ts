@@ -10,6 +10,19 @@ export type AppUser = {
 
 const STORAGE_KEY = "fpw_user";
 
+export function subscribeToUser(callback: () => void) {
+  window.addEventListener("auth-changed", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("auth-changed", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+export function getUserSnapshot() {
+  return window.localStorage.getItem(STORAGE_KEY);
+}
+
 export function setLoggedInUser(user: AppUser) {
   if (typeof window !== "undefined") {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(user));

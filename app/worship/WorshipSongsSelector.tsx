@@ -8,6 +8,8 @@ import {
   type FormEvent,
 } from "react";
 import { useRouter } from "next/navigation";
+import PlanSongList from "@/app/components/PlanSongList";
+import { comparePlanDatesNewestFirst } from "@/app/lib/worshipPlanDates";
 import {
   appendCurrentWeekSongs,
   appendMultiWeekSongs,
@@ -538,13 +540,13 @@ export default function WorshipSongsSelector({
                   No songs selected for this week.
                 </p>
               ) : (
-                <ul className="mt-2 list-inside list-disc text-sm text-[#4e5d55]">
-                  {currentWeekSongs.map((slug) => (
-                    <li key={slug}>
-                      {songs.find((song) => song.slug === slug)?.title ?? slug}
-                    </li>
-                  ))}
-                </ul>
+                <PlanSongList
+                  className="mt-2"
+                  songs={currentWeekSongs.map((slug) => ({
+                    slug,
+                    title: songs.find((song) => song.slug === slug)?.title ?? slug,
+                  }))}
+                />
               )}
             </section>
           </>
@@ -590,7 +592,7 @@ export default function WorshipSongsSelector({
               ) : (
                 <ul className="mt-2 space-y-3">
                   {Object.entries(futurePlans)
-                    .sort(([first], [second]) => first.localeCompare(second))
+                    .sort(comparePlanDatesNewestFirst)
                     .map(([date, slugs]) => (
                       <li
                         key={date}

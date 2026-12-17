@@ -4,24 +4,13 @@ import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { logoutUser as clearServerSession } from "@/app/actions/userActions";
-import { getUser, logoutUser as clearLocalUser } from "@/app/lib/auth";
+import {
+  getUser,
+  getUserSnapshot,
+  logoutUser as clearLocalUser,
+  subscribeToUser,
+} from "@/app/lib/auth";
 import { getUserRoleLabel } from "@/app/lib/roles";
-
-const STORAGE_KEY = "fpw_user";
-
-function subscribeToUser(callback: () => void) {
-  window.addEventListener("auth-changed", callback);
-  window.addEventListener("storage", callback);
-
-  return () => {
-    window.removeEventListener("auth-changed", callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
-function getUserSnapshot() {
-  return window.localStorage.getItem(STORAGE_KEY);
-}
 
 export default function UserSessionBox() {
   const router = useRouter();

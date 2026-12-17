@@ -1,8 +1,13 @@
 import Link from "next/link";
 import GroupPlanCard from "@/app/components/GroupPlanCard";
+import ExpiredPlanCleanup from "@/app/components/ExpiredPlanCleanup";
+import PlanSongList from "@/app/components/PlanSongList";
+import PlanRetentionNotice from "@/app/components/PlanRetentionNotice";
 import { getAuthenticatedUser } from "@/app/lib/serverAuth";
+import { getReadOnlyGroupAccess } from "@/app/lib/groupAccess";
 import { readOwnerGroups } from "@/app/lib/ownerGroups";
 import { getOwnerGroupPlan } from "@/app/lib/sharedWorshipPlans";
+import { comparePlanDatesNewestFirst, getPlanExpiryCutoff } from "@/app/lib/worshipPlanDates";
 import { getAllSongs } from "@/app/lib/worshipService";
 
 function getTodayUtcDate() {
@@ -16,7 +21,8 @@ function getTodayUtcDate() {
 
 export default async function MultiWeekPlanPage() {
   const user = await getAuthenticatedUser();
-  if (!user) {
+  const readOnly = await getReadOnlyGroupAccess();
+  if (!user && !readOnly) {
     return (
       <section className="rounded-2xl bg-white p-6 shadow">
         <h1 className="text-2xl font-bold text-blue-900">
@@ -38,11 +44,12 @@ export default async function MultiWeekPlanPage() {
 
   const allGroups = await readOwnerGroups();
   const groups =
-    user.role === "admin"
+    !readOnly && user?.role === "admin"
       ? allGroups
-      : allGroups.filter((group) => group.id === user.ownerGroupId);
+      : allGroups.filter((group) => group.id === (readOnly?.groupId ?? user?.ownerGroupId));
   const titles = new Map((await getAllSongs()).map((song) => [song.slug, song.title]));
   const today = getTodayUtcDate();
+  const cutoff = getPlanExpiryCutoff(today);
   const groupPlans = await Promise.all(
     groups.map((group) => getOwnerGroupPlan(group.id))
   );
@@ -54,10 +61,11 @@ export default async function MultiWeekPlanPage() {
           Future Worship Plans
         </h1>
         <p className="mt-2 text-sm text-gray-600">
-          {user.role === "admin"
+          {!readOnly && user?.role === "admin"
             ? "You can view every Owner Group's plans."
             : "You can view your Owner Group's plans."}
         </p>
+        <PlanRetentionNotice />
       </header>
 
       {groups.length === 0 ? (
@@ -65,11 +73,12 @@ export default async function MultiWeekPlanPage() {
       ) : (
         groups.map((group, index) => {
           const futureWeeks = groupPlans[index].futureWeeks;
-          const planEntries = Object.entries(futureWeeks).sort(([first], [second]) =>
-            first.localeCompare(second)
-          );
+          const allEntries = Object.entries(futureWeeks);
+          const planEntries = allEntries
+            .filter(([date]) => date > cutoff)
+            .sort(comparePlanDatesNewestFirst);
           const upcomingPlans = planEntries.filter(([date]) => date >= today);
-          const pastPlans = planEntries.filter(([date]) => date < today);
+          const pastPlans = readOnly ? [] : planEntries.filter(([date]) => date < today);
 
           const renderPlan = ([date, selectedSongs]: [string, string[]]) => (
             <section key={date} className="rounded border p-4">
@@ -79,44 +88,44 @@ export default async function MultiWeekPlanPage() {
                   dateStyle: "long",
                 })}
               </h3>
-              <ul className="mt-3 space-y-2 text-gray-700">
-                {selectedSongs.map((slug) => (
-                  <li key={slug}>
-                    <Link
-                      href={`/worship/${encodeURIComponent(slug)}`}
-                      className="text-blue-700 hover:underline"
-                    >
-                      {titles.get(slug) ?? slug}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <PlanSongList
+                className="mt-3"
+                songs={selectedSongs.map((slug) => ({
+                  slug,
+                  title: titles.get(slug) ?? slug,
+                  href: `/worship/${encodeURIComponent(slug)}`,
+                }))}
+              />
             </section>
           );
 
           return (
-            <GroupPlanCard
-              key={group.id}
-              name={group.name}
-              summary={`${upcomingPlans.length} upcoming ${upcomingPlans.length === 1 ? "plan" : "plans"}${pastPlans.length > 0 ? ` · ${pastPlans.length} past ${pastPlans.length === 1 ? "plan" : "plans"}` : ""}`}
-              defaultOpen={groups.length === 1}
-              index={index}
-            >
-              <div className="space-y-3">
-                <h3 className="font-semibold">Upcoming plans</h3>
-                {upcomingPlans.length > 0 ? (
-                  upcomingPlans.map(renderPlan)
-                ) : (
-                  <p className="text-gray-600">No upcoming plans yet.</p>
-                )}
-              </div>
-              {pastPlans.length > 0 ? (
-                <div className="space-y-3">
-                  <h3 className="font-semibold">Past plans</h3>
-                  {pastPlans.map(renderPlan)}
-                </div>
+            <div key={group.id}>
+              {allEntries.some(([date]) => date <= cutoff) ? (
+                <ExpiredPlanCleanup groupId={group.id} />
               ) : null}
-            </GroupPlanCard>
+              <GroupPlanCard
+                name={group.name}
+                summary={`${upcomingPlans.length} upcoming ${upcomingPlans.length === 1 ? "plan" : "plans"}${pastPlans.length > 0 ? ` · ${pastPlans.length} past ${pastPlans.length === 1 ? "plan" : "plans"}` : ""}`}
+                defaultOpen={groups.length === 1}
+                index={index}
+              >
+                <div className="space-y-3">
+                  <h3 className="font-semibold">Upcoming plans</h3>
+                  {upcomingPlans.length > 0 ? (
+                    upcomingPlans.map(renderPlan)
+                  ) : (
+                    <p className="text-gray-600">No upcoming plans yet.</p>
+                  )}
+                </div>
+                {pastPlans.length > 0 ? (
+                  <div className="space-y-3">
+                    <h3 className="font-semibold">Past plans</h3>
+                    {pastPlans.map(renderPlan)}
+                  </div>
+                ) : null}
+              </GroupPlanCard>
+            </div>
           );
         })
       )}

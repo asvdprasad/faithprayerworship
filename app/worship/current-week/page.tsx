@@ -1,13 +1,16 @@
 import Link from "next/link";
 import GroupPlanCard from "@/app/components/GroupPlanCard";
+import PlanSongList from "@/app/components/PlanSongList";
 import { getAuthenticatedUser } from "@/app/lib/serverAuth";
+import { getReadOnlyGroupAccess } from "@/app/lib/groupAccess";
 import { readOwnerGroups } from "@/app/lib/ownerGroups";
 import { getOwnerGroupPlan } from "@/app/lib/sharedWorshipPlans";
 import { getAllSongs } from "@/app/lib/worshipService";
 
 export default async function CurrentWeekPage() {
   const user = await getAuthenticatedUser();
-  if (!user) {
+  const readOnly = await getReadOnlyGroupAccess();
+  if (!user && !readOnly) {
     return (
       <section className="rounded-2xl bg-white p-6 shadow">
         <h1 className="mb-2 text-2xl font-bold">Current Week Worship Plans</h1>
@@ -27,9 +30,9 @@ export default async function CurrentWeekPage() {
 
   const allGroups = await readOwnerGroups();
   const groups =
-    user.role === "admin"
+    !readOnly && user?.role === "admin"
       ? allGroups
-      : allGroups.filter((group) => group.id === user.ownerGroupId);
+      : allGroups.filter((group) => group.id === (readOnly?.groupId ?? user?.ownerGroupId));
   const songs = await getAllSongs();
   const titles = new Map(songs.map((song) => [song.slug, song.title]));
   const groupPlans = await Promise.all(
@@ -41,7 +44,7 @@ export default async function CurrentWeekPage() {
       <header className="rounded-2xl bg-white p-6 shadow">
         <h1 className="text-2xl font-bold">Current Week Worship Plans</h1>
         <p className="mt-2 text-sm text-gray-600">
-          {user.role === "admin"
+          {!readOnly && user?.role === "admin"
             ? "You can view every Owner Group's plan."
             : "You can view your Owner Group's plan."}
         </p>
@@ -67,18 +70,13 @@ export default async function CurrentWeekPage() {
                   No songs are selected for this week.
                 </p>
               ) : (
-                <ul className="space-y-2">
-                  {currentWeek.map((slug) => (
-                    <li key={slug}>
-                      <Link
-                        href={`/worship/current-week/${encodeURIComponent(slug)}?group=${encodeURIComponent(group.id)}`}
-                        className="text-blue-700 hover:underline"
-                      >
-                        {titles.get(slug) ?? slug}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <PlanSongList
+                  songs={currentWeek.map((slug) => ({
+                    slug,
+                    title: titles.get(slug) ?? slug,
+                    href: `/worship/current-week/${encodeURIComponent(slug)}?group=${encodeURIComponent(group.id)}`,
+                  }))}
+                />
               )}
             </GroupPlanCard>
           );

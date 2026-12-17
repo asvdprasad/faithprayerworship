@@ -34,6 +34,7 @@ export type { UserRole } from "@/app/lib/roles";
 export type { StoredUser } from "@/app/lib/userRepository";
 
 import { hashPassword, verifyPassword } from "@/app/lib/password";
+import { leaveGroupAccess } from "@/app/lib/groupAccess";
 
 function isUniqueViolation(error: unknown) {
   return (
@@ -82,6 +83,7 @@ export async function validateUserLogin(username: string, password: string) {
     return null;
   }
 
+  await leaveGroupAccess();
   await createSession(found.username, found.password);
 
   return {
@@ -93,6 +95,7 @@ export async function validateUserLogin(username: string, password: string) {
 
 export async function logoutUser() {
   await clearSession();
+  await leaveGroupAccess();
   return { success: true };
 }
 

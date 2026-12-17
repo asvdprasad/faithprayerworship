@@ -2,6 +2,7 @@ import "server-only";
 
 import { getDatabase } from "./db";
 import { normalizeUserRole, type UserRole } from "./roles";
+import { lockGroupAccess } from "./groupAccessStore";
 import {
   deleteManagedAccount,
   requireOwnerCanChange,
@@ -85,6 +86,7 @@ export async function insertStoredUser(user: StoredUser): Promise<void> {
 
 export async function updateStoredUser(user: StoredUser): Promise<void> {
   await withUserManagementTransaction(getDatabase(), async (client) => {
+    await lockGroupAccess(client);
     await requireOwnerCanChange(client, user.username, user.role, user.ownerGroupId);
     await requireOwnerForNewViewer(client, user.username, user.role, user.ownerGroupId);
     const result = await client.query(
@@ -103,12 +105,20 @@ export async function updateStoredUser(user: StoredUser): Promise<void> {
     if (result.rowCount !== 1) {
       throw new Error(`The user "${user.username}" could not be updated.`);
     }
+    await client.query(
+      `DELETE FROM group_access_codes
+       WHERE owner_username = $1 AND ($2 <> 'owner' OR group_id IS DISTINCT FROM $3)`,
+      [user.username, user.role, user.ownerGroupId ?? null]
+    );
   });
 }
 
 export async function deleteStoredUser(actorUsername: string, username: string) {
   return withUserManagementTransaction(
     getDatabase(),
-    (client) => deleteManagedAccount(client, actorUsername, username)
+    async (client) => {
+      await lockGroupAccess(client);
+      return deleteManagedAccount(client, actorUsername, username);
+    }
   );
 }

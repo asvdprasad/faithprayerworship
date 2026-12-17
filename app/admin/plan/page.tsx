@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 import OwnerGroupSelector from "@/app/admin/OwnerGroupSelector";
 import PlanNavigation from "@/app/admin/PlanNavigation";
+import ExpiredPlanCleanup from "@/app/components/ExpiredPlanCleanup";
+import PlanRetentionNotice from "@/app/components/PlanRetentionNotice";
 import { getAllSongs } from "@/app/lib/worshipService";
 import { getAuthenticatedUser } from "@/app/lib/serverAuth";
 import { readOwnerGroups } from "@/app/lib/ownerGroups";
 import { getOwnerGroupPlan } from "@/app/lib/sharedWorshipPlans";
+import { getPlanExpiryCutoff } from "@/app/lib/worshipPlanDates";
 import { readWorshipSongLanguageConfig } from "@/app/lib/worshipSongLanguages";
 import WorshipSongsSelector from "@/app/worship/WorshipSongsSelector";
 
@@ -63,6 +66,9 @@ export default async function AdminPlanPage({
         ? requestedLanguageId
         : fallbackLanguageId ?? "all";
   const groupPlan = await getOwnerGroupPlan(selectedGroup.id);
+  const cutoff = getPlanExpiryCutoff(new Date().toISOString().slice(0, 10));
+  const futureEntries = Object.entries(groupPlan.futureWeeks);
+  const retainedPlans = Object.fromEntries(futureEntries.filter(([date]) => date > cutoff));
 
   return (
     <div className="space-y-4">
@@ -77,6 +83,7 @@ export default async function AdminPlanPage({
             ? "Choose an Owner Group to add or delete its future plans."
             : "Add or delete future plans for your Owner Group."}
         </p>
+        <PlanRetentionNotice />
       </header>
 
       <PlanNavigation
@@ -84,6 +91,10 @@ export default async function AdminPlanPage({
         groupId={selectedGroup.id}
         languageId={selectedLanguageId}
       />
+
+      {futureEntries.some(([date]) => date <= cutoff) ? (
+        <ExpiredPlanCleanup key={selectedGroup.id} groupId={selectedGroup.id} />
+      ) : null}
 
       {user.role === "admin" ? (
         <OwnerGroupSelector
@@ -102,7 +113,7 @@ export default async function AdminPlanPage({
         groupId={selectedGroup.id}
         groupName={selectedGroup.name}
         isAdmin={user.role === "admin"}
-        futurePlans={groupPlan.futureWeeks}
+        futurePlans={retainedPlans}
       />
     </div>
   );

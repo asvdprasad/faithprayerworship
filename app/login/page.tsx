@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { setLoggedInUser } from "@/app/lib/auth";
 import { validateUserLogin } from "@/app/actions/userActions";
@@ -67,6 +68,12 @@ export default function LoginPage() {
           Sign In
         </button>
       </form>
+      <p className="mt-5 text-sm text-gray-600">
+        Have a group code or QR invitation?{" "}
+        <Link href="/group-access" className="font-semibold text-blue-700 underline">
+          Use read-only group access
+        </Link>
+      </p>
     </div>
   );
 }

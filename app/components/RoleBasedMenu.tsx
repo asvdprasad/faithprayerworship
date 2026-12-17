@@ -110,6 +110,9 @@ export default function RoleBasedMenu({ mobile = false, ownerChannel }: MenuProp
       <Link href="/plan" className={linkClass} onClick={closeContainingMenus}>
         Future plans
       </Link>
+      <Link href="/group-access" className={linkClass} onClick={closeContainingMenus}>
+        Group access
+      </Link>
       {user?.role === "owner" && user.username === ownerChannel?.username ? (
         <a
           href={ownerChannel.url}

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getAuthenticatedUser } from "@/app/lib/serverAuth";
+import { getReadOnlyGroupAccess } from "@/app/lib/groupAccess";
 import { readOwnerGroups } from "@/app/lib/ownerGroups";
 import { getCurrentWeekSongContent } from "../../../lib/worshipService";
 import SongLyrics from "@/app/components/SongLyrics";
@@ -16,7 +17,8 @@ export default async function CurrentWeekWorshipSongPage({
 }) {
   const { slug } = await params;
   const user = await getAuthenticatedUser();
-  if (!user) {
+  const readOnly = await getReadOnlyGroupAccess();
+  if (!user && !readOnly) {
     notFound();
   }
 
@@ -25,13 +27,14 @@ export default async function CurrentWeekWorshipSongPage({
     ? query.group[0]
     : query.group;
   const groups = await readOwnerGroups();
+  const effectiveGroupId = readOnly?.groupId ?? user?.ownerGroupId;
   const groupIds =
-    user.role === "admin"
+    !readOnly && user?.role === "admin"
       ? requestedGroupId && groups.some((group) => group.id === requestedGroupId)
         ? [requestedGroupId]
         : groups.map((group) => group.id)
-      : user.ownerGroupId
-        ? [user.ownerGroupId]
+      : effectiveGroupId
+        ? [effectiveGroupId]
         : [];
   let song: Awaited<ReturnType<typeof getCurrentWeekSongContent>> = null;
   for (const groupId of groupIds) {
@@ -48,7 +51,7 @@ export default async function CurrentWeekWorshipSongPage({
   return (
     <div className="rounded-xl bg-white p-6 shadow">
       <h1 className="mb-4 text-2xl font-bold">{song.title}</h1>
-      {(user.role === "admin" || user.role === "owner") && (
+      {!readOnly && (user?.role === "admin" || user?.role === "owner") && (
         <Link className="mb-4 inline-block text-blue-700 underline" href={`/worship/edit/${encodeURIComponent(song.slug)}`}>
           Edit song
         </Link>

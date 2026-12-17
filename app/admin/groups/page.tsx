@@ -11,6 +11,7 @@ import {
   renameOwnerGroup,
 } from "@/app/actions/userActions";
 import type { UserRole } from "@/app/lib/roles";
+import { resetManagedGroupAccessCode } from "@/app/actions/groupAccessActions";
 
 type OwnerGroupSummary = {
   id: string;
@@ -123,6 +124,22 @@ export default function AdminGroupsPage() {
     });
   };
 
+  const handleResetCode = (group: OwnerGroupSummary) => {
+    if (!window.confirm(`Reset the read-only access code and QR link for "${group.name}"? Current sessions will stop working.`)) return;
+    setMessage("");
+    setMessageType("");
+    startTransition(async () => {
+      try {
+        await resetManagedGroupAccessCode(group.id);
+        setMessage(`Access reset for "${group.name}". The Owner can see the new code and QR link on their dashboard.`);
+        setMessageType("success");
+      } catch (error: unknown) {
+        setMessage(error instanceof Error ? error.message : "Unable to reset the access code.");
+        setMessageType("error");
+      }
+    });
+  };
+
   return (
     <AuthGuard requiredRole="admin">
       <div className="space-y-6">
@@ -223,6 +240,14 @@ export default function AdminGroupsPage() {
                       <div className="space-y-3 border-t border-gray-200 px-4 py-3">
                         {editingGroupId === group.id ? (
                           <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              disabled={isPending || !owner}
+                              onClick={() => handleResetCode(group)}
+                              className="rounded border border-blue-900 px-3 py-2 text-sm text-blue-900 disabled:opacity-60"
+                            >
+                              Reset access code
+                            </button>
                             <input
                               type="text"
                               maxLength={80}

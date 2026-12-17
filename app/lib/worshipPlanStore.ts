@@ -85,6 +85,14 @@ async function writeGroupPlan(client: PoolClient, groupId: string, plan: OwnerGr
   );
 }
 
+export async function deleteExpiredFuturePlans(client: PoolClient, groupId: string, cutoff: string) {
+  const plan = await lockGroupPlan(client, groupId);
+  const expiredDates = Object.keys(plan.futureWeeks).filter((date) => date <= cutoff);
+  if (expiredDates.length === 0) return;
+  for (const date of expiredDates) delete plan.futureWeeks[date];
+  await writeGroupPlan(client, groupId, plan);
+}
+
 export async function appendCurrentWeek(client: PoolClient, groupId: string, songs: string[]) {
   const plan = await lockGroupPlan(client, groupId);
   plan.currentWeek = [...new Set([...plan.currentWeek, ...songs])];

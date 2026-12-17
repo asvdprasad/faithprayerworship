@@ -115,6 +115,11 @@ manage Viewer accounts in their group. Viewers can read only their assigned
 group's plans. Administrators can manage every group and its users and plans,
 and can delete songs from the main Songs list.
 
+Dated worship plans are shown newest first. Plans dated 15 or more days ago
+(using UTC dates) are permanently deleted when someone opens the group's future
+plans or management page; cleanup requires JavaScript and no scheduler is used.
+Current-week plans and songs are not deleted.
+
 Admins can delete Viewer and Owner accounts from Manage Users; Owners can
 delete Viewers in their own group. Administrator accounts cannot be deleted.
 Admins can also reset Owner and Viewer passwords, while Owners can reset only
@@ -154,8 +159,68 @@ For Neon, configure `DATABASE_URL` and use `--target=production`. The migration
 is idempotent and preserves existing messages and settings. Apply it separately
 to each database; local and production data do not synchronize.
 
+## Read-only group access
+
+Visitors may use **Group access** in the main menu to enter the Owner's
+16-digit code, or scan the Owner's QR code to open the group directly. Owners
+can also download the QR code or copy its access link. The code and QR link
+grant read-only access to that group's current and future plans, retained
+messages, and the Owner's YouTube channel link, if configured.
+Messages viewed this way do not have individual read tracking. Existing Viewer
+accounts continue to work, and the song catalog remains public.
+
+The Owner dashboard shows the QR code, the 16-digit code, its expiry date, and
+a reminder during its last seven days. Owners can reset them; Admins can reset
+them under Manage Owner Groups. Codes expire after 90 days and are regenerated
+when the Owner opens the dashboard, someone enters the expired code, or an
+active code session is checked; there is no scheduler. The Owner sees the new
+QR code and code on the dashboard. Reset or expiry invalidates existing code
+sessions. The QR upgrade migration retires existing six-digit codes and their
+sessions; Owners must share their new QR code or 16-digit code.
+Read-only sessions otherwise last 60 days. Signing in to an account or signing
+out clears the current browser's code session. While code access is active,
+plan links display the code's group, including for signed-in users; leave group
+access to return to the account's normal plan view.
+
+Codes are encrypted and keyed using `AUTH_SECRET`; changing that secret requires
+Owners or Admins to reset their group codes. The QR code and copied link contain
+the code: anyone who receives either can forward it and view the group. The
+link keeps the code in its URL fragment rather than sending it in the initial
+page request; it must still be treated as a credential. Database-backed limits restrict attempts
+across the application and, on Vercel when the client IP header is available,
+per client. These may temporarily block legitimate readers during heavy
+traffic; use caution with sensitive messages.
+
+Apply the schemas separately to each database before deploying this feature:
+
+```powershell
+npm run db:migrate:group-access -- --target=local
+npm run db:migrate:group-access-qr -- --target=local
+```
+
+For pre-production or production, set `DATABASE_URL` to the intended database
+in the migration environment and use `--target=production`. Confirm the target
+before running it. The QR upgrade invalidates old six-digit codes and their
+sessions and blocks old deployments from issuing six-digit codes. Until the
+new version is deployed, old deployments may be unable to create or use group
+access codes. Existing accounts, plans, and messages are preserved.
+
 Owners can add, change, or remove their own YouTube channel under Manage →
-YouTube channel settings. Their channel link appears only in their own menu.
+YouTube channel settings. Their channel link appears in their own menu and to
+readers using their group's QR code or access code.
+To copy local Owner links into matching pre-production accounts, set
+`PREPROD_DATABASE_URL` privately in PowerShell and preview the copy:
+
+```powershell
+npm run db:migrate:youtube:preprod
+```
+
+Confirm the connection string points to pre-production and inspect the counts.
+Then run `npm run db:migrate:youtube:preprod -- --apply`. The script reads
+`LOCAL_DATABASE_URL`, matches Owners by username, fills only empty links, and
+leaves existing pre-production links and all other account data unchanged.
+Both databases must already have the `app_users.youtube_channel_url` column.
+
 Administrators can change the home page My Church link under Manage → My
 Church settings. The URL is stored in PostgreSQL.
 

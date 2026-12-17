@@ -6,11 +6,59 @@ import {
   appendFutureWeek,
   clearCurrentWeekPlan,
   clearFutureWeek,
+  deleteExpiredFuturePlans,
   readAllGroupPlans,
   readGroupPlan,
 } from "./worshipPlanStore.ts";
+import { comparePlanDatesNewestFirst, getPlanExpiryCutoff } from "./worshipPlanDates.ts";
 
 const connectionString = process.env.TEST_DATABASE_URL;
+
+test("dated plans use UTC day boundaries and show latest dates first", () => {
+  assert.equal(getPlanExpiryCutoff("2026-12-16"), "2026-12-01");
+  assert.equal(getPlanExpiryCutoff("2027-01-05"), "2026-12-21");
+  const entries = [["2026-12-20", []], ["2027-01-03", []], ["2026-12-25", []]];
+  assert.deepEqual(entries.sort(comparePlanDatesNewestFirst).map(([date]) => date), [
+    "2027-01-03", "2026-12-25", "2026-12-20",
+  ]);
+});
+
+test("deletes only the accessed group's plans at least 15 days old", {
+  skip: connectionString ? false : "Set TEST_DATABASE_URL to run the PostgreSQL integration test.",
+}, async () => {
+  const pool = new pg.Pool({ connectionString, max: 1 });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`
+      CREATE TEMP TABLE owner_groups (id TEXT PRIMARY KEY) ON COMMIT DROP;
+      CREATE TEMP TABLE worship_group_plans (
+        group_id TEXT PRIMARY KEY REFERENCES owner_groups(id),
+        current_week TEXT[] NOT NULL,
+        future_weeks JSONB NOT NULL
+      ) ON COMMIT DROP;
+      INSERT INTO owner_groups VALUES ('first'), ('second');
+      INSERT INTO worship_group_plans VALUES
+        ('first', ARRAY['current'], '{"2026-11-30":["older"],"2026-12-01":["boundary"],"2026-12-02":["retained"],"2026-12-20":["future"]}'::jsonb),
+        ('second', ARRAY['other'], '{"2026-12-01":["other-group"]}'::jsonb);
+    `);
+    const cutoff = getPlanExpiryCutoff("2026-12-16");
+    await deleteExpiredFuturePlans(client, "first", cutoff);
+    assert.deepEqual(await readGroupPlan(client, "first"), {
+      currentWeek: ["current"],
+      futureWeeks: { "2026-12-02": ["retained"], "2026-12-20": ["future"] },
+    });
+    assert.deepEqual((await readGroupPlan(client, "second")).futureWeeks, {
+      "2026-12-01": ["other-group"],
+    });
+    await deleteExpiredFuturePlans(client, "first", cutoff);
+    assert.deepEqual((await readGroupPlan(client, "first")).currentWeek, ["current"]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+    await pool.end();
+  }
+});
 
 test("isolates plans, preserves order and enforces the future-date limit", {
   skip: connectionString ? false : "Set TEST_DATABASE_URL to run the PostgreSQL integration test.",

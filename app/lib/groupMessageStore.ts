@@ -85,25 +85,30 @@ export async function postGroupMessage(client: PoolClient, actor: Actor, input: 
   );
 }
 
-export async function openGroupMessages(client: PoolClient, actor: Actor) {
+export async function listGroupMessages(client: PoolClient, groupId: string | null) {
   const settings = await getSettings(client);
   const result = await client.query<MessageRow>(
     `SELECT id, author, body, created_at FROM group_messages
      WHERE group_id = $1 AND created_at > NOW() - ($2 * INTERVAL '1 day')
      ORDER BY created_at DESC, id DESC`,
-    [actor.groupId, settings.retention_days]
+    [groupId, settings.retention_days]
   );
-  if (actor.role === "viewer" && result.rows.length) {
+  return result.rows.map((row) => ({
+    id: row.id, author: row.author, body: row.body, createdAt: row.created_at.toISOString(),
+  }));
+}
+
+export async function openGroupMessages(client: PoolClient, actor: Actor) {
+  const messages = await listGroupMessages(client, actor.groupId);
+  if (actor.role === "viewer" && messages.length) {
     await client.query(
       `INSERT INTO group_message_reads (message_id, username)
        SELECT id, $2 FROM group_messages WHERE group_id = $1 AND id = ANY($3::uuid[])
        ON CONFLICT (message_id, username) DO NOTHING`,
-      [actor.groupId, actor.username, result.rows.map((row) => row.id)]
+      [actor.groupId, actor.username, messages.map((message) => message.id)]
     );
   }
-  return result.rows.map((row) => ({
-    id: row.id, author: row.author, body: row.body, createdAt: row.created_at.toISOString(),
-  }));
+  return messages;
 }
 
 export async function getAdminMessageSettings(client: PoolClient) {

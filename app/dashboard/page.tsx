@@ -2,23 +2,15 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { getUser } from "@/app/lib/auth";
+import { getUser, getUserSnapshot, subscribeToUser } from "@/app/lib/auth";
 import { getUserRoleLabel } from "@/app/lib/roles";
 import GroupMessages from "@/app/dashboard/GroupMessages";
-
-function subscribeToUser(callback: () => void) {
-  window.addEventListener("auth-changed", callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener("auth-changed", callback);
-    window.removeEventListener("storage", callback);
-  };
-}
+import GroupAccessCode from "@/app/dashboard/GroupAccessCode";
 
 export default function DashboardPage() {
   const userSnapshot = useSyncExternalStore(
     subscribeToUser,
-    () => window.localStorage.getItem("fpw_user"),
+    getUserSnapshot,
     () => null
   );
   const user = userSnapshot ? getUser() : null;
@@ -51,6 +43,7 @@ export default function DashboardPage() {
       {user.role === "owner" || user.role === "viewer" ? (
         <GroupMessages role={user.role} />
       ) : null}
+      {user.role === "owner" ? <GroupAccessCode /> : null}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Link

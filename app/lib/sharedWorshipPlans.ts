@@ -2,11 +2,13 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { getDatabase } from "@/app/lib/db";
+import { getPlanExpiryCutoff } from "@/app/lib/worshipPlanDates";
 import {
   appendCurrentWeek,
   appendFutureWeek,
   clearCurrentWeekPlan,
   clearFutureWeek,
+  deleteExpiredFuturePlans,
   readAllGroupPlans,
   readGroupPlan,
 } from "@/app/lib/worshipPlanStore";
@@ -48,6 +50,11 @@ export async function getOwnerGroupPlan(groupId: string): Promise<OwnerGroupPlan
 
 export async function getAllOwnerGroupPlans(): Promise<AllOwnerGroupPlans> {
   return withClient(readAllGroupPlans);
+}
+
+export async function deleteOwnerGroupExpiredPlans(groupId: string): Promise<void> {
+  const today = new Date().toISOString().slice(0, 10);
+  await withTransaction((client) => deleteExpiredFuturePlans(client, groupId, getPlanExpiryCutoff(today)));
 }
 
 export async function appendOwnerGroupCurrentWeek(groupId: string, songs: string[]): Promise<void> {
