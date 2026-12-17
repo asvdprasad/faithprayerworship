@@ -13,6 +13,7 @@
     "db:migrate:messages": "node data/migrate-group-messages.mjs",
     "db:migrate:group-access": "node data/migrate-group-access.mjs",
     "db:migrate:group-access-qr": "node data/migrate-group-access-qr.mjs",
+    "db:migrate:group-access-failure-limits": "node data/migrate-group-access-failure-limits.mjs",
     "db:migrate:church": "node data/migrate-church-settings.mjs",
     "db:migrate:youtube:preprod": "node data/migrate-youtube-links.mjs",
     "db:reset-local-password": "node data/reset-local-user-password.mjs"

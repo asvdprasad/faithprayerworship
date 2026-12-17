@@ -154,36 +154,77 @@ export async function manageGroupAccessCode(
   });
 }
 
-async function countAttempt(client: PoolClient, bucket: string, limit: number) {
-  const result = await client.query<{ attempts: number }>(
-    `INSERT INTO group_access_attempts (bucket, attempts, window_started_at)
-     VALUES ($1, 1, NOW())
-     ON CONFLICT (bucket) DO UPDATE SET
-       attempts = CASE WHEN group_access_attempts.window_started_at <= NOW() - INTERVAL '15 minutes'
-         THEN 1 ELSE group_access_attempts.attempts + 1 END,
-       window_started_at = CASE WHEN group_access_attempts.window_started_at <= NOW() - INTERVAL '15 minutes'
-         THEN NOW() ELSE group_access_attempts.window_started_at END
-     RETURNING attempts`,
-    [bucket]
+async function retryAfterSeconds(client: PoolClient, buckets: string[]) {
+  const result = await client.query<{ seconds: number }>(
+    `SELECT COALESCE(MAX(CEIL(EXTRACT(EPOCH FROM (locked_until - NOW())))), 0)::int AS seconds
+     FROM group_access_failure_limits
+     WHERE bucket = ANY($1::text[]) AND locked_until > NOW()`,
+    [buckets]
   );
-  return result.rows[0].attempts <= limit;
+  return result.rows[0].seconds;
+}
+
+async function recordFailure(client: PoolClient, clientBucket: string | null) {
+  await client.query(
+    `INSERT INTO group_access_failure_limits (bucket, failures)
+     VALUES ('global', 1)
+     ON CONFLICT (bucket) DO UPDATE SET
+       failures = CASE WHEN group_access_failure_limits.updated_at <= NOW() - INTERVAL '15 minutes'
+         THEN 1 ELSE group_access_failure_limits.failures + 1 END,
+       locked_until = CASE
+         WHEN group_access_failure_limits.updated_at <= NOW() - INTERVAL '15 minutes' THEN NULL
+         WHEN group_access_failure_limits.failures + 1 >= 20
+           THEN group_access_failure_limits.updated_at + INTERVAL '15 minutes'
+         ELSE NULL END,
+       updated_at = CASE WHEN group_access_failure_limits.updated_at <= NOW() - INTERVAL '15 minutes'
+         THEN NOW() ELSE group_access_failure_limits.updated_at END`
+  );
+  if (clientBucket) {
+    await client.query(
+      `INSERT INTO group_access_failure_limits (bucket, failures)
+       VALUES ($1, 1)
+       ON CONFLICT (bucket) DO UPDATE SET
+         failures = CASE WHEN group_access_failure_limits.failures + 1 >= 3
+           THEN 0 ELSE group_access_failure_limits.failures + 1 END,
+         locked_until = CASE WHEN group_access_failure_limits.failures + 1 >= 3
+           THEN NOW() + CASE group_access_failure_limits.lockout_level
+             WHEN 0 THEN INTERVAL '2 minutes'
+             WHEN 1 THEN INTERVAL '5 minutes'
+             WHEN 2 THEN INTERVAL '15 minutes'
+             ELSE INTERVAL '1 hour' END
+           ELSE NULL END,
+         lockout_level = CASE WHEN group_access_failure_limits.failures + 1 >= 3
+           THEN LEAST(group_access_failure_limits.lockout_level + 1, 4)
+           ELSE group_access_failure_limits.lockout_level END,
+         updated_at = NOW()`,
+      [clientBucket]
+    );
+  }
 }
 
 export async function redeemGroupAccessCode(pool: Pool, secret: string, input: unknown, clientAddress: string | null) {
   return transaction(pool, async (client) => {
     await client.query("DELETE FROM group_access_attempts WHERE window_started_at <= NOW() - INTERVAL '1 day'");
-    const globallyAllowed = await countAttempt(client, "global", 20);
-    const clientAllowed = clientAddress
-      ? await countAttempt(client, `client:${hmac(secret, "group-access-client", clientAddress)}`, 5)
-      : true;
-    if (!globallyAllowed || !clientAllowed) return { status: "limited" as const };
-    if (typeof input !== "string" || !/^[0-9]{16}$/.test(input)) return { status: "invalid" as const };
-    const row = await findCode(client, "code_digest", CODE_VERSION_PREFIX + hmac(secret, "group-access-code", input));
-    if (!row || !row.current_owner) return { status: "invalid" as const };
-    if (row.expired || row.owner_username !== row.current_owner) {
+    await client.query("DELETE FROM group_access_failure_limits WHERE updated_at <= NOW() - INTERVAL '3 days'");
+    const clientBucket = clientAddress ? `client:${hmac(secret, "group-access-client", clientAddress)}` : null;
+    const buckets = clientBucket ? ["global", clientBucket] : ["global"];
+    const retryAfter = await retryAfterSeconds(client, buckets);
+    if (retryAfter > 0) return { status: "limited" as const, retryAfterSeconds: retryAfter };
+    const validFormat = typeof input === "string" && /^[0-9]{16}$/.test(input);
+    const row = validFormat
+      ? await findCode(client, "code_digest", CODE_VERSION_PREFIX + hmac(secret, "group-access-code", input))
+      : null;
+    if (row && row.current_owner && (row.expired || row.owner_username !== row.current_owner)) {
       await issueCode(client, secret, row.group_id, row.current_owner, true);
-      return { status: "invalid" as const };
     }
+    if (!row || !row.current_owner || row.expired || row.owner_username !== row.current_owner) {
+      await recordFailure(client, clientBucket);
+      const retryAfter = await retryAfterSeconds(client, buckets);
+      return retryAfter > 0
+        ? { status: "limited" as const, retryAfterSeconds: retryAfter }
+        : { status: "invalid" as const };
+    }
+    if (clientBucket) await client.query("DELETE FROM group_access_failure_limits WHERE bucket = $1", [clientBucket]);
     const token = randomBytes(32).toString("base64url");
     await client.query("DELETE FROM group_access_sessions WHERE expires_at <= NOW()");
     await client.query(

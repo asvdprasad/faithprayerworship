@@ -186,16 +186,22 @@ Codes are encrypted and keyed using `AUTH_SECRET`; changing that secret requires
 Owners or Admins to reset their group codes. The QR code and copied link contain
 the code: anyone who receives either can forward it and view the group. The
 link keeps the code in its URL fragment rather than sending it in the initial
-page request; it must still be treated as a credential. Database-backed limits restrict attempts
-across the application and, on Vercel when the client IP header is available,
-per client. These may temporarily block legitimate readers during heavy
-traffic; use caution with sensitive messages.
+page request; it must still be treated as a credential. Database-backed limits
+count failed attempts only. On Vercel, when the client IP header is available,
+three failures from a network address lock it out for 2 minutes, then 5 minutes,
+15 minutes, and 1 hour for each successive set of three failures. A successful
+entry resets that address's escalation. Inactive records are removed after
+three days on a subsequent access attempt. A separate global limit blocks all
+entries after 20 failures within 15 minutes. These limits can temporarily block
+legitimate readers, including people sharing a network; use caution with
+sensitive messages.
 
 Apply the schemas separately to each database before deploying this feature:
 
 ```powershell
 npm run db:migrate:group-access -- --target=local
 npm run db:migrate:group-access-qr -- --target=local
+npm run db:migrate:group-access-failure-limits -- --target=local
 ```
 
 For pre-production or production, set `DATABASE_URL` to the intended database

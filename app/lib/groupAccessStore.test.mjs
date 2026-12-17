@@ -27,6 +27,9 @@ test("group codes isolate access, rotate, revoke sessions, and limit attempts", 
     pool = new pg.Pool({ connectionString, max: 3, options: `-c search_path=${schema}` });
     await pool.query(fs.readFileSync(new URL("../../data/TableScripts.txt", import.meta.url), "utf8"));
     await pool.query(fs.readFileSync(new URL("../../data/group-access-schema.sql", import.meta.url), "utf8"));
+    const failureLimits = fs.readFileSync(new URL("../../data/group-access-failure-limits.sql", import.meta.url), "utf8");
+    await pool.query(failureLimits);
+    await pool.query(failureLimits);
     await pool.query(`
       INSERT INTO owner_groups (id, name) VALUES ('a', 'Alpha'), ('b', 'Beta'), ('c', 'Legacy');
       INSERT INTO app_users (username, password_hash, role, owner_group_id) VALUES
@@ -98,14 +101,38 @@ test("group codes isolate access, rotate, revoke sessions, and limit attempts", 
     assert.equal((await redeem(b.code)).status, "invalid");
     assert.notEqual((await manage(ownerB, "b")).code, b.code);
 
-    await pool.query("DELETE FROM group_access_attempts");
-    for (let i = 0; i < 5; i++) assert.equal((await redeem("invalid", "192.0.2.1")).status, "invalid");
-    assert.equal((await redeem(rotated.code, "192.0.2.1")).status, "limited");
-    await pool.query("DELETE FROM group_access_attempts");
-    for (let i = 0; i < 20; i++) assert.equal((await redeem("invalid")).status, "invalid");
-    assert.equal((await redeem(rotated.code)).status, "limited");
+    await pool.query("DELETE FROM group_access_failure_limits");
+    for (let i = 0; i < 25; i++) assert.equal((await redeem(rotated.code, "192.0.2.1")).status, "ok");
+    for (const seconds of [120, 300, 900, 3600, 3600]) {
+      await pool.query("DELETE FROM group_access_failure_limits WHERE bucket = 'global'");
+      for (let i = 0; i < 2; i++) assert.equal((await redeem("invalid", "192.0.2.1")).status, "invalid");
+      const limited = await redeem("invalid", "192.0.2.1");
+      assert.equal(limited.status, "limited");
+      assert.equal(limited.retryAfterSeconds, seconds);
+      assert.equal((await redeem(rotated.code, "192.0.2.1")).status, "limited");
+      await pool.query("UPDATE group_access_failure_limits SET locked_until = NOW() - INTERVAL '1 second' WHERE bucket <> 'global'");
+    }
+    assert.equal((await redeem(rotated.code, "192.0.2.1")).status, "ok");
+    await pool.query("DELETE FROM group_access_failure_limits WHERE bucket = 'global'");
+    for (let i = 0; i < 2; i++) assert.equal((await redeem("invalid", "192.0.2.1")).status, "invalid");
+    const resetLimit = await redeem("invalid", "192.0.2.1");
+    assert.equal(resetLimit.status, "limited");
+    assert.equal(resetLimit.retryAfterSeconds, 120);
+    await pool.query("UPDATE group_access_failure_limits SET updated_at = NOW() - INTERVAL '3 days' WHERE bucket <> 'global'");
+    assert.equal((await redeem(rotated.code, "192.0.2.1")).status, "ok");
 
-    await pool.query("DELETE FROM group_access_attempts");
+    await pool.query("DELETE FROM group_access_failure_limits");
+    for (let i = 0; i < 19; i++) {
+      assert.equal((await redeem("invalid", `192.0.2.${i}`)).status, "invalid");
+    }
+    assert.equal((await redeem(rotated.code, "192.0.2.1")).status, "ok");
+    assert.equal((await redeem("invalid", "192.0.2.20")).status, "limited");
+    assert.equal((await redeem(rotated.code, "192.0.2.1")).status, "limited");
+    await pool.query("UPDATE group_access_failure_limits SET updated_at = NOW() - INTERVAL '15 minutes', locked_until = NOW() - INTERVAL '1 second'");
+    assert.equal((await redeem(rotated.code)).status, "ok");
+    assert.equal((await redeem("invalid")).status, "invalid");
+
+    await pool.query("DELETE FROM group_access_failure_limits");
     const retainedSession = await redeem(rotated.code);
     await pool.query(`
       INSERT INTO owner_groups (id, name) VALUES ('d', 'Legacy migration');

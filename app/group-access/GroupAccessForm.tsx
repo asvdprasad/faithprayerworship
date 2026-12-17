@@ -4,6 +4,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { enterReadOnlyGroup, leaveReadOnlyGroup } from "@/app/actions/groupAccessActions";
 
+function waitTime(seconds: number) {
+  const minutes = Math.ceil(seconds / 60);
+  return minutes >= 60 ? `${Math.ceil(minutes / 60)} hour(s)` : `${minutes} minute(s)`;
+}
+
 export default function GroupAccessForm({ active }: { active: boolean }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -26,7 +31,7 @@ export default function GroupAccessForm({ active }: { active: boolean }) {
     void request.then((result) => {
       if (!activeEffect) return;
       if (result.status === "limited") {
-        setError("Too many access attempts. Please wait 15 minutes and open the QR link again.");
+        setError(`Too many failed attempts. Please wait ${waitTime(result.retryAfterSeconds)} and open the QR link again.`);
       } else if (result.status === "invalid") {
         setError("This QR code is invalid or expired. Ask the Owner for the current QR code.");
       } else {
@@ -55,7 +60,7 @@ export default function GroupAccessForm({ active }: { active: boolean }) {
     try {
       const result = await enterReadOnlyGroup(code.replace(/ /g, ""));
       if (result.status === "limited") {
-        setError("Too many access attempts. Please wait 15 minutes and try again.");
+        setError(`Too many failed attempts. Please wait ${waitTime(result.retryAfterSeconds)} and try again.`);
       } else if (result.status === "invalid") {
         setError("This code is invalid or expired. Ask the Owner for the current code.");
       } else {
