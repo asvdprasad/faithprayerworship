@@ -1,11 +1,16 @@
 import "server-only";
 
-import { listDatabaseSongs } from "@/app/lib/songRepository";
+import {
+  getDatabaseSongContent,
+  listDatabaseSongs,
+  searchDatabaseSongs,
+} from "@/app/lib/songRepository";
 import { toTextSongSlug } from "@/app/lib/worshipSongsJson";
 import { getOwnerGroupPlan } from "@/app/lib/sharedWorshipPlans";
 
-async function getWorshipSongRecords() {
-  return (await listDatabaseSongs()).filter((song) => song.isActive).map((song) => ({
+function toWorshipSongRecord(song: Awaited<ReturnType<typeof getDatabaseSongContent>>) {
+  if (!song) return null;
+  return {
     slug: song.slug,
     title: song.title,
     languageId: song.languageId,
@@ -13,21 +18,15 @@ async function getWorshipSongRecords() {
     chordNotes: song.chordNotes,
     chordSheet: song.chordSheet,
     deletionTarget: song.deletionTarget,
-  }));
+  };
 }
 
 export async function getAllSongs() {
-  return (await getWorshipSongRecords()).map(
-    ({ slug, title, languageId, deletionTarget }) => ({
-      slug, title, languageId, deletionTarget,
-    })
-  );
+  return (await listDatabaseSongs()).filter((song) => song.isActive);
 }
 
 export async function getSongContent(slug: string) {
-  const songs = await getWorshipSongRecords();
-  const song = songs.find((record) => record.slug === slug) ??
-    songs.find((record) => toTextSongSlug(record.title) === slug);
+  const song = toWorshipSongRecord(await getDatabaseSongContent(slug));
   return song ? {
     slug: song.slug,
     title: song.title,
@@ -53,18 +52,21 @@ export async function getCurrentWeekSongContent(slug: string, groupId: string) {
 
 export async function searchCurrentWeekSongs(query: string, groupIds: string[]) {
   const normalizedQuery = query.trim().toLowerCase();
-  if (!normalizedQuery) return [];
-  const songsBySlug = new Map<string, Awaited<ReturnType<typeof getWorshipSongRecords>>[number]>();
-  for (const song of await getWorshipSongRecords()) {
+  if (!normalizedQuery || groupIds.length === 0) return [];
+  const plans = await Promise.all(groupIds.map((groupId) => getOwnerGroupPlan(groupId)));
+  const selectedSlugs = [...new Set(plans.flatMap((plan) => plan.currentWeek))];
+  if (selectedSlugs.length === 0) return [];
+  const songsBySlug = new Map<string, NonNullable<ReturnType<typeof toWorshipSongRecord>>>();
+  for (const databaseSong of await searchDatabaseSongs(normalizedQuery, selectedSlugs)) {
+    const song = toWorshipSongRecord(databaseSong);
+    if (!song) continue;
     songsBySlug.set(song.slug, song);
     songsBySlug.set(toTextSongSlug(song.title), song);
   }
-  const plans = await Promise.all(groupIds.map((groupId) => getOwnerGroupPlan(groupId)));
   return plans.flatMap((plan, index) =>
     plan.currentWeek.flatMap((slug) => {
       const song = songsBySlug.get(slug);
-      if (!song || (!song.title.toLowerCase().includes(normalizedQuery) &&
-          !song.lyrics.toLowerCase().includes(normalizedQuery))) return [];
+      if (!song) return [];
       return [{ ...song, groupId: groupIds[index] }];
     })
   );
@@ -73,8 +75,7 @@ export async function searchCurrentWeekSongs(query: string, groupIds: string[]) 
 export async function searchSongs(query: string) {
   const normalizedQuery = query.trim().toLowerCase();
   if (!normalizedQuery) return [];
-  return (await getWorshipSongRecords()).filter((song) =>
-    song.title.toLowerCase().includes(normalizedQuery) ||
-    song.lyrics.toLowerCase().includes(normalizedQuery)
-  );
+  return (await searchDatabaseSongs(normalizedQuery))
+    .map(toWorshipSongRecord)
+    .filter((song): song is NonNullable<typeof song> => song !== null);
 }

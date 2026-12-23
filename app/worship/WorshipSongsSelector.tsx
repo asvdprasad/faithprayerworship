@@ -315,7 +315,13 @@ export default function WorshipSongsSelector({
             id="worship-song-filter"
             type="search"
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSearchInput(value);
+              if (!value.trim()) {
+                setActiveSearch("");
+              }
+            }}
             placeholder="Search song titles across all languages"
             className="min-h-11 w-full rounded-xl border border-[#dfe3da] bg-[#fafbf8] px-3 text-sm text-[#24352f] outline-none placeholder:text-[#89938b] focus:border-[#9bb29d] focus:ring-2 focus:ring-[#dce8dd]"
           />
@@ -348,6 +354,11 @@ export default function WorshipSongsSelector({
                 <Link
                   key={language.id}
                   href={`${selectorPath}?${groupQuery}language=${encodeURIComponent(language.id)}#language-filter`}
+                  onClick={() => {
+                    setSearchInput("");
+                    setActiveSearch("");
+                    setSelectedLetter("All");
+                  }}
                   aria-current={isSelected ? "page" : undefined}
                   className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315d4d] ${
                     isSelected

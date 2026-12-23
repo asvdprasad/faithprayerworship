@@ -29,11 +29,35 @@ type SongRow = {
   language_id: string;
 };
 
+type SongSummaryRow = Pick<
+  SongRow,
+  "storage_key" | "song_id" | "song_name" | "is_active" | "slug" | "language_id"
+>;
+
 const songSelect = `
   SELECT s.*, l.id AS language_id
   FROM songs s
   LEFT JOIN song_languages l ON lower(l.label) = lower(s.language)
 `;
+
+const songSummarySelect = `
+  SELECT s.storage_key, s.song_id, s.song_name, s.is_active, s.slug, l.id AS language_id
+  FROM songs s
+  LEFT JOIN song_languages l ON lower(l.label) = lower(s.language)
+`;
+
+function mapSongSummary(row: SongSummaryRow) {
+  if (!row.slug || !row.language_id) {
+    throw new Error(`Song "${row.song_name}" has no valid slug or configured language.`);
+  }
+  return {
+    slug: row.slug,
+    title: row.song_name,
+    languageId: row.language_id,
+    isActive: row.is_active,
+    deletionTarget: { storageKey: row.storage_key, songId: row.song_id },
+  };
+}
 
 function mapSong(row: SongRow) {
   if (!row.slug || !row.language_id) {
@@ -72,7 +96,59 @@ function mapSong(row: SongRow) {
 }
 
 export async function listDatabaseSongs() {
-  const result = await getDatabase().query<SongRow>(songSelect);
+  const result = await getDatabase().query<SongSummaryRow>(
+    `${songSummarySelect} ORDER BY lower(s.song_name), s.song_id`
+  );
+  return result.rows.map(mapSongSummary);
+}
+
+export async function getDatabaseSongContent(slug: string) {
+  const result = await getDatabase().query<SongRow>(
+    `${songSelect}
+     WHERE s.is_active = TRUE
+       AND (
+         s.slug = $1
+         OR lower(regexp_replace(trim(s.song_name), '\\s+', '-', 'g')) = lower($1)
+       )
+     LIMIT 1`,
+    [slug]
+  );
+  return result.rows[0] ? mapSong(result.rows[0]) : null;
+}
+
+export async function searchDatabaseSongs(query: string, slugs?: string[], limit = 50) {
+  const normalizedQuery = query.trim();
+  if (!normalizedQuery) return [];
+
+  const filters = ["s.is_active = TRUE"];
+  const values: unknown[] = [normalizedQuery];
+  if (slugs) {
+    values.push(slugs);
+    filters.push(`(
+      s.slug = ANY($${values.length}::text[])
+      OR lower(regexp_replace(trim(s.song_name), '\\s+', '-', 'g')) = ANY($${values.length}::text[])
+    )`);
+  }
+  values.push(limit);
+
+  const result = await getDatabase().query<SongRow>(
+    `${songSelect}
+     WHERE ${filters.join(" AND ")}
+       AND (
+         position(lower($1) in lower(s.song_name)) > 0
+         OR EXISTS (
+           SELECT 1
+           FROM jsonb_each(s.lyrics) AS section
+           CROSS JOIN LATERAL jsonb_array_elements_text(section.value) AS lyrics(line)
+           WHERE position(lower($1) in lower(lyrics.line)) > 0
+         )
+       )
+     ORDER BY
+       CASE WHEN position(lower($1) in lower(s.song_name)) > 0 THEN 0 ELSE 1 END,
+       lower(s.song_name)
+     LIMIT $${values.length}`,
+    values
+  );
   return result.rows.map(mapSong);
 }
 
