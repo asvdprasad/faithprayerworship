@@ -9,6 +9,7 @@ export type AppUser = {
 };
 
 const STORAGE_KEY = "fpw_user";
+const LAST_ACTIVITY_KEY = "fpw_last_activity";
 
 export function subscribeToUser(callback: () => void) {
   window.addEventListener("auth-changed", callback);
@@ -26,7 +27,23 @@ export function getUserSnapshot() {
 export function setLoggedInUser(user: AppUser) {
   if (typeof window !== "undefined") {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+    recordUserActivity();
     window.dispatchEvent(new Event("auth-changed"));
+  }
+}
+
+export function getLastUserActivity() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  const value = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function recordUserActivity() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
   }
 }
 
@@ -81,6 +98,7 @@ export function getUser(): AppUser | null {
 export function logoutUser(): void {
   if (typeof window !== "undefined") {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
     window.dispatchEvent(new Event("auth-changed"));
   }
 }

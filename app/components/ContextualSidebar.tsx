@@ -13,6 +13,7 @@ const quickLinkClass =
   "block rounded-lg px-2.5 py-2 text-sm font-medium text-[#365347] transition hover:bg-[#f1f5ef] hover:text-[#254c3e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#426f5c]";
 
 const ownerLinks = [
+  { href: "/dashboard", label: "My Dashboard" },
   { href: "/admin/current-week", label: "Manage worship plans" },
   { href: "/worship/add-song", label: "Add a worship song" },
   { href: "/admin/users", label: "Manage Viewers" },

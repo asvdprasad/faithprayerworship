@@ -11,8 +11,15 @@ registerHooks({
   },
 });
 
-const { getUser, getUserSnapshot, logoutUser, setLoggedInUser, subscribeToUser } =
-  await import("./auth.ts");
+const {
+  getLastUserActivity,
+  getUser,
+  getUserSnapshot,
+  logoutUser,
+  recordUserActivity,
+  setLoggedInUser,
+  subscribeToUser,
+} = await import("./auth.ts");
 
 test("user subscribers see login, cross-tab changes and logout", () => {
   const originalWindow = globalThis.window;
@@ -35,6 +42,11 @@ test("user subscribers see login, cross-tab changes and logout", () => {
     setLoggedInUser({ username: "admin", role: "admin" });
     assert.deepEqual(seen.at(-1), { username: "admin", role: "admin" });
     assert.equal(getUserSnapshot(), getUserSnapshot());
+    assert.equal(typeof getLastUserActivity(), "number");
+
+    const previousActivity = getLastUserActivity();
+    recordUserActivity();
+    assert.ok(getLastUserActivity() >= previousActivity);
 
     storage.setItem("fpw_user", JSON.stringify({ username: "viewer", role: "viewer", ownerGroupId: "group" }));
     window.dispatchEvent(new Event("storage"));
@@ -42,6 +54,7 @@ test("user subscribers see login, cross-tab changes and logout", () => {
 
     logoutUser();
     assert.equal(getUserSnapshot(), null);
+    assert.equal(getLastUserActivity(), null);
     assert.equal(seen.at(-1), null);
     unsubscribe();
     window.dispatchEvent(new Event("auth-changed"));

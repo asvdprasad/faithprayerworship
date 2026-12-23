@@ -3,6 +3,7 @@ import Link from "next/link";
 import "./globals.css";
 import DateTimeBox from "./components/DateTimeBox";
 import ContextualSidebar from "./components/ContextualSidebar";
+import IdleLogout from "./components/IdleLogout";
 import RoleBasedMenu from "./components/RoleBasedMenu";
 import TopBarSearch from "./components/TopBarSearch";
 import UserSessionBox from "./components/UserSessionBox";
@@ -33,6 +34,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-[#f7f6f1] text-[#24352f] antialiased">
+        <IdleLogout />
         <div className="flex min-h-screen flex-col">
           <a
             href="#main-content"

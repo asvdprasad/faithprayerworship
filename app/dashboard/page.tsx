@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { getUser, getUserSnapshot, subscribeToUser } from "@/app/lib/auth";
-import { getUserRoleLabel } from "@/app/lib/roles";
 import GroupMessages from "@/app/dashboard/GroupMessages";
 import GroupAccessCode from "@/app/dashboard/GroupAccessCode";
 
@@ -35,8 +34,7 @@ export default function DashboardPage() {
       <div className="rounded-2xl bg-white p-6 shadow">
         <h1 className="text-2xl font-bold text-blue-900">Dashboard</h1>
         <p className="mt-2 text-gray-700">
-          Welcome, <strong>{user.username}</strong> (
-          {getUserRoleLabel(user.role)})
+          Welcome, <strong>{user.username}</strong>
         </p>
       </div>
 

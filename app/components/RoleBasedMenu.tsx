@@ -85,6 +85,7 @@ export default function RoleBasedMenu({ mobile = false, ownerChannel }: MenuProp
       : []),
     ...(user?.role === "owner"
       ? [
+          { href: "/dashboard", label: "My Dashboard" },
           { href: "/admin/users", label: "Manage Viewers" },
           { href: "/settings/youtube", label: "YouTube channel settings" },
         ]

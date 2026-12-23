@@ -10,7 +10,6 @@ import {
   logoutUser as clearLocalUser,
   subscribeToUser,
 } from "@/app/lib/auth";
-import { getUserRoleLabel } from "@/app/lib/roles";
 
 export default function UserSessionBox() {
   const router = useRouter();
@@ -44,7 +43,7 @@ export default function UserSessionBox() {
         href={user.role === "admin" ? "/admin/dashboard" : "/dashboard"}
         className="max-w-28 truncate font-medium hover:text-[#315d4d] sm:max-w-40"
       >
-        {user.username} ({getUserRoleLabel(user.role)})
+        {user.username}
       </Link>
       <button
         onClick={handleLogout}
