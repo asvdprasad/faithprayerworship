@@ -102,15 +102,15 @@ export default async function RootLayout({
 
           <section
             aria-label="Faith Prayer Worship"
-            className="relative isolate h-[120px] overflow-hidden"
+            className="relative isolate mx-auto h-[120px] w-full max-w-7xl overflow-hidden sm:h-[160px] lg:h-[200px]"
           >
             <Image
               src="/images/faith-prayer-worship-sunset.png"
               alt="People praying and worshipping at sunset"
               fill
-              priority
+              preload
               sizes="100vw"
-              className="object-cover object-[center_25%]"
+              className="object-cover object-center"
             />
           </section>
 
