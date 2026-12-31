@@ -3,6 +3,7 @@ import { getSongContent } from "../../lib/worshipService";
 import { getAuthenticatedUser } from "@/app/lib/serverAuth";
 import SongLyrics from "@/app/components/SongLyrics";
 import Link from "next/link";
+import { canUserAddOrEditSongs } from "@/app/lib/songPermissions";
 
 export default async function WorshipSongPage({
   params,
@@ -20,7 +21,7 @@ export default async function WorshipSongPage({
   return (
     <div className="rounded-xl bg-white p-6 shadow">
       <h1 className="mb-4 text-2xl font-bold">{song.title}</h1>
-      {(user?.role === "admin" || user?.role === "owner") && (
+      {canUserAddOrEditSongs(user) && (
         <Link className="mb-4 inline-block text-blue-700 underline" href={`/worship/edit/${encodeURIComponent(song.slug)}`}>
           Edit song
         </Link>

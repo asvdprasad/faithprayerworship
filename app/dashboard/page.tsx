@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { getUser, getUserSnapshot, subscribeToUser } from "@/app/lib/auth";
 import GroupMessages from "@/app/dashboard/GroupMessages";
 import GroupAccessCode from "@/app/dashboard/GroupAccessCode";
+import ViewerAccessOverview from "@/app/dashboard/ViewerAccessOverview";
 
 export default function DashboardPage() {
   const userSnapshot = useSyncExternalStore(
@@ -41,6 +42,7 @@ export default function DashboardPage() {
       {user.role === "owner" || user.role === "viewer" ? (
         <GroupMessages role={user.role} />
       ) : null}
+      {user.role === "owner" ? <ViewerAccessOverview /> : null}
       {user.role === "owner" ? <GroupAccessCode /> : null}
 
       <div className="grid gap-4 md:grid-cols-2">

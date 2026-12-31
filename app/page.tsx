@@ -158,7 +158,7 @@ export default async function HomePage() {
           >
             <span className="text-sm font-semibold text-[#9a7941]">03</span>
             <h3 className="mt-3 text-lg font-bold text-[#315d4d]">
-              Plan ahead
+              Future Worship Plans
             </h3>
             <p className="mt-2 text-sm leading-6 text-[#68756d]">
               Keep future worship selections together and easy to revisit.

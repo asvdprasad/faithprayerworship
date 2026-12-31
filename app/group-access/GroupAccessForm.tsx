@@ -41,7 +41,7 @@ export default function GroupAccessForm({ active }: { active: boolean }) {
       }
     }).catch((cause: unknown) => {
       console.error("Unable to enter group access from QR code:", cause);
-      if (activeEffect) setError("Unable to access the group. Please open the QR link again.");
+      if (activeEffect) setError("Unable to use Prayer Group Access. Please open the QR link again.");
     }).finally(() => {
       if (activeEffect && scanRequest.current === request) scanRequest.current = null;
     });
@@ -70,7 +70,7 @@ export default function GroupAccessForm({ active }: { active: boolean }) {
       }
     } catch (cause) {
       console.error("Unable to enter group access:", cause);
-      setError("Unable to access the group. Please try again.");
+      setError("Unable to use Prayer Group Access. Please try again.");
     } finally {
       setPending(false);
     }
@@ -84,7 +84,7 @@ export default function GroupAccessForm({ active }: { active: boolean }) {
       router.refresh();
     } catch (cause) {
       console.error("Unable to leave group access:", cause);
-      setError("Unable to leave group access. Please try again.");
+      setError("Unable to leave Prayer Group Access. Please try again.");
     } finally {
       setPending(false);
     }
@@ -111,7 +111,7 @@ export default function GroupAccessForm({ active }: { active: boolean }) {
           </button>
           {active ? (
             <button type="button" disabled={pending} onClick={() => void leave()} className="rounded-lg border px-4 py-2 disabled:opacity-60">
-              Leave group access
+              Leave Prayer Group Access
             </button>
           ) : null}
         </div>
@@ -135,7 +135,7 @@ export default function GroupAccessForm({ active }: { active: boolean }) {
 
   return (
     <section className="rounded-2xl bg-white p-6 shadow">
-      <h1 className="text-2xl font-bold text-blue-900">Read-only group access</h1>
+      <h1 className="text-2xl font-bold text-blue-900">Read-only Prayer Group Access</h1>
       <p className="mt-2 text-sm text-gray-600">
         Scan the Owner&apos;s QR code, or enter the 16-digit code below. No account is needed.
       </p>

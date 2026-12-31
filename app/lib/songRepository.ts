@@ -27,6 +27,7 @@ type SongRow = {
   chord_notes: string;
   chord_sheet: string;
   language_id: string;
+  revision: number;
 };
 
 type SongSummaryRow = Pick<
@@ -91,6 +92,7 @@ function mapSong(row: SongRow) {
     copyrightStatus: row.copyright_status,
     sourceUrl: row.source_url,
     isActive: row.is_active,
+    revision: row.revision,
     deletionTarget: { storageKey: row.storage_key, songId: row.song_id },
   };
 }

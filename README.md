@@ -281,8 +281,12 @@ Keep the original files as a backup; later edits are stored in PostgreSQL, not
 written back to those files.
 
 Administrators can add languages under Manage Song Library → Manage song
-languages. Owners and administrators can edit song details from the song page;
-administrators can also delete songs. Editing a title retains its existing URL
+languages. Owners and administrators can edit song details from the song page.
+An Owner can also grant an individual Viewer in their group "Add and edit
+songs" access; all other Viewers remain view-only. This permission covers the
+single-song form and song editor, while bulk upload and song restoration remain
+Owner/Administrator-only and deletion remains Administrator-only. The public
+group access link is always read-only. Editing a title retains its existing URL
 so saved worship plans continue to work. Lyrics can include bracketed chords
 such as `[C]` and `[F#m7]`; viewers can show or hide them. Optional separate
 chord notes appear when chords are shown. Bulk upload accepts JSON arrays,
@@ -308,6 +312,17 @@ can preview and restore it; restoration swaps the current and previous versions.
 Other song details are not restored, and metadata-only edits do not replace the
 previous version. History begins with edits made after this feature is enabled.
 Deleting a song also deletes its previous version, so keep database backups.
+
+Before deploying the delegated song-access and concurrent-edit features, run:
+
+```powershell
+npm run db:migrate:phase-1 -- --target=local
+```
+
+Use `--target=production` with `DATABASE_URL` for Neon. The migration adds the
+per-Viewer `can_edit_songs` flag and a song revision while preserving existing
+data. Editors receive a conflict message instead of overwriting a newer save if
+another user changes the song first.
 
 Searching song titles in the worship song list starts across all languages and
 clears the alphabetical filter. You can then narrow the results by language or

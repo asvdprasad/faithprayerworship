@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { getUser, type AppUser } from "@/app/lib/auth";
+import { canUserAddOrEditSongs } from "@/app/lib/songPermissions";
 
 type MenuProps = {
   mobile?: boolean;
@@ -62,8 +63,13 @@ export default function RoleBasedMenu({ mobile = false, ownerChannel }: MenuProp
     : "absolute right-0 top-full z-40 mt-2 flex w-60 flex-col rounded-2xl border border-[#e7e5dc] bg-white p-2 shadow-xl";
   const manageLinks = [
     ...(user?.role === "admin"
+      ? [{ href: "/admin/dashboard", label: "My Dashboard" }]
+      : []),
+    ...(user?.role === "owner"
+      ? [{ href: "/dashboard", label: "My Dashboard" }]
+      : []),
+    ...(user?.role === "admin"
       ? [
-          { href: "/admin/dashboard", label: "Overview" },
           { href: "/admin/groups", label: "Manage Owner Groups" },
           { href: "/admin/church", label: "My Church settings" },
         ]
@@ -74,8 +80,10 @@ export default function RoleBasedMenu({ mobile = false, ownerChannel }: MenuProp
             href: "/admin/current-week",
             label: "Manage worship plans",
           },
-          { href: "/worship/add-song", label: "Add songs" },
         ]
+      : []),
+    ...(canUserAddOrEditSongs(user)
+      ? [{ href: "/worship/add-song", label: "Add songs" }]
       : []),
     ...(user?.role === "admin"
       ? [
@@ -85,7 +93,6 @@ export default function RoleBasedMenu({ mobile = false, ownerChannel }: MenuProp
       : []),
     ...(user?.role === "owner"
       ? [
-          { href: "/dashboard", label: "My Dashboard" },
           { href: "/admin/users", label: "Manage Viewers" },
           { href: "/settings/youtube", label: "YouTube channel settings" },
         ]
@@ -109,10 +116,10 @@ export default function RoleBasedMenu({ mobile = false, ownerChannel }: MenuProp
         This week
       </Link>
       <Link href="/plan" className={linkClass} onClick={closeContainingMenus}>
-        Future plans
+        Future Worship Plans
       </Link>
       <Link href="/group-access" className={linkClass} onClick={closeContainingMenus}>
-        Group access
+        Prayer Group Access
       </Link>
       {user?.role === "owner" && user.username === ownerChannel?.username ? (
         <a

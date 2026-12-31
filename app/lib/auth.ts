@@ -6,6 +6,7 @@ export type AppUser = {
   username: string;
   role: UserRole;
   ownerGroupId?: string;
+  canEditSongs?: boolean;
 };
 
 const STORAGE_KEY = "fpw_user";
@@ -86,6 +87,11 @@ export function getUser(): AppUser | null {
         username: parsed.username,
         role,
         ownerGroupId: parsed.ownerGroupId,
+        ...(parsed.role === "viewer" &&
+        "canEditSongs" in parsed &&
+        parsed.canEditSongs === true
+          ? { canEditSongs: true }
+          : {}),
       };
     }
 

@@ -3,6 +3,7 @@ import { getAuthenticatedUser } from "@/app/lib/serverAuth";
 import { listSongLanguages } from "@/app/lib/songLanguageRepository";
 import { getEditableSong, getPreviousSongVersion } from "@/app/lib/songRepository";
 import SongEditor from "./SongEditor";
+import { canUserAddOrEditSongs } from "@/app/lib/songPermissions";
 
 export default async function EditSongPage({
   params,
@@ -10,19 +11,27 @@ export default async function EditSongPage({
   params: Promise<{ slug: string }>;
 }) {
   const user = await getAuthenticatedUser();
-  if (user?.role !== "admin" && user?.role !== "owner") {
+  if (!canUserAddOrEditSongs(user)) {
     redirect(user ? "/" : "/login");
   }
 
   const { slug } = await params;
+  const canRestore = user?.role === "admin" || user?.role === "owner";
   const [song, languages, previousVersion] = await Promise.all([
     getEditableSong(slug),
     listSongLanguages(),
-    getPreviousSongVersion(slug),
+    canRestore ? getPreviousSongVersion(slug) : Promise.resolve(null),
   ]);
   if (!song) {
     notFound();
   }
 
-  return <SongEditor song={song} languages={languages} previousVersion={previousVersion} />;
+  return (
+    <SongEditor
+      song={song}
+      languages={languages}
+      previousVersion={previousVersion}
+      canRestore={canRestore}
+    />
+  );
 }

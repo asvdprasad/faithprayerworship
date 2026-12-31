@@ -136,7 +136,7 @@ export default function ContextualSidebar({ languages }: { languages: { id: stri
               View this week&apos;s plan
             </Link>
             <Link href="/plan" className={quickLinkClass}>
-              Plan ahead
+              Future Worship Plans
             </Link>
           </section>
         </>
@@ -163,7 +163,7 @@ export default function ContextualSidebar({ languages }: { languages: { id: stri
               View this week&apos;s plan
             </Link>
             <Link href="/plan" className={quickLinkClass}>
-              Plan ahead
+              Future Worship Plans
             </Link>
           </section>
           <section
@@ -196,7 +196,7 @@ export default function ContextualSidebar({ languages }: { languages: { id: stri
             Browse songs
           </Link>
           <Link href="/plan" className={quickLinkClass}>
-            Plan ahead
+            Future Worship Plans
           </Link>
         </section>
       ) : pathname === "/plan" ? (
@@ -250,7 +250,7 @@ export default function ContextualSidebar({ languages }: { languages: { id: stri
             This week&apos;s plan
           </Link>
           <Link href="/plan" className={quickLinkClass}>
-            Plan ahead
+            Future Worship Plans
           </Link>
         </section>
       )}

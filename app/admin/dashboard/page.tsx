@@ -66,7 +66,7 @@ export default function AdminDashboardPage() {
                 Look ahead
               </span>
               <h3 className="mt-2 text-lg font-bold text-[#315d4d]">
-                Future plans
+                Future Worship Plans
               </h3>
               <p className="mt-2 text-sm leading-6 text-[#68756d]">
                 Review upcoming worship dates and their selected songs.

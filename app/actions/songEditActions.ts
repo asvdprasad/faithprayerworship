@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getDatabase } from "@/app/lib/db";
-import { hasWriteAccessSession } from "@/app/lib/serverAuth";
+import { canAddOrEditSongsSession, hasWriteAccessSession } from "@/app/lib/serverAuth";
 import { listDatabaseSongs } from "@/app/lib/songRepository";
 import { listSongLanguages } from "@/app/lib/songLanguageRepository";
 import { toTextSongSlug, toWorshipSongSlug } from "@/app/lib/worshipSongsJson";
@@ -25,8 +25,8 @@ function revalidateSongPages(slug: string) {
 }
 
 export async function updateSong(formData: FormData) {
-  if (!(await hasWriteAccessSession())) {
-    return { success: false, message: "Only Owners or Administrators can edit songs." };
+  if (!(await canAddOrEditSongsSession())) {
+    return { success: false, message: "You do not have permission to edit songs." };
   }
   const field = (name: string) => {
     const value = formData.get(name);
@@ -36,6 +36,14 @@ export async function updateSong(formData: FormData) {
   const title = field("title").trim();
   const languageId = field("languageId");
   const chordSheet = formData.get("chordSheet");
+  const revisionValue = formData.get("revision");
+  const revision =
+    typeof revisionValue === "string" && /^\d+$/.test(revisionValue)
+      ? Number(revisionValue)
+      : Number.NaN;
+  if (!Number.isSafeInteger(revision) || revision < 1) {
+    return { success: false, message: "The song revision is invalid. Reload the page and try again." };
+  }
   if (chordSheet !== null && typeof chordSheet !== "string") {
     return { success: false, message: "Chord sheet must contain text only." };
   }
@@ -83,10 +91,16 @@ export async function updateSong(formData: FormData) {
       slug, title, language: language.label, lyrics, songOrder,
       chordNotes: field("chordNotes"), chordSheet, script: field("script"),
       author: field("author"), categories, copyrightStatus: field("copyrightStatus"),
-      sourceUrl: field("sourceUrl"),
+      sourceUrl: field("sourceUrl"), expectedRevision: revision,
     });
     await client.query("COMMIT");
-    if (!updated) return { success: false, message: "Song not found." };
+    if (updated === "not-found") return { success: false, message: "Song not found." };
+    if (updated === "conflict") {
+      return {
+        success: false,
+        message: "This song was changed by another user. Reload the latest version before saving.",
+      };
+    }
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -97,18 +111,27 @@ export async function updateSong(formData: FormData) {
   return { success: true, message: "Song updated." };
 }
 
-export async function restoreSongVersion(slug: unknown) {
+export async function restoreSongVersion(slug: unknown, revisionValue?: unknown) {
   if (!(await hasWriteAccessSession())) {
     return { success: false, message: "Only Owners or Administrators can restore songs." };
   }
   if (typeof slug !== "string" || !slug.trim()) {
     return { success: false, message: "Invalid song." };
   }
+  const revision =
+    typeof revisionValue === "number" &&
+    Number.isSafeInteger(revisionValue) &&
+    revisionValue >= 1
+      ? revisionValue
+      : Number.NaN;
+  if (!Number.isSafeInteger(revision)) {
+    return { success: false, message: "The song revision is invalid. Reload the page and try again." };
+  }
   const client = await getDatabase().connect();
   let result: Awaited<ReturnType<typeof restorePreviousSongVersion>>;
   try {
     await client.query("BEGIN");
-    result = await restorePreviousSongVersion(client, slug);
+    result = await restorePreviousSongVersion(client, slug, revision);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
@@ -118,6 +141,12 @@ export async function restoreSongVersion(slug: unknown) {
   }
   if (result === "not-found") return { success: false, message: "Song not found." };
   if (result === "no-previous") return { success: false, message: "No previous version is available." };
+  if (result === "conflict") {
+    return {
+      success: false,
+      message: "This song was changed by another user. Reload the latest version before restoring.",
+    };
+  }
   revalidateSongPages(slug);
   return { success: true, message: "Previous version restored." };
 }

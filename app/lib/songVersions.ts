@@ -6,6 +6,7 @@ type SongContentRow = {
   song_order: string[];
   chord_notes: string;
   chord_sheet: string;
+  revision: number;
 };
 
 export type SongEdit = {
@@ -21,14 +22,18 @@ export type SongEdit = {
   categories: string[];
   copyrightStatus: string;
   sourceUrl: string;
+  expectedRevision: number;
 };
 
 export async function saveSongEdit(client: PoolClient, edit: SongEdit) {
-  const locked = await client.query(
-    "SELECT song_id FROM songs WHERE slug = $1 FOR UPDATE",
+  const locked = await client.query<{ song_id: string; revision: number }>(
+    "SELECT song_id, revision FROM songs WHERE slug = $1 FOR UPDATE",
     [edit.slug]
   );
-  if (!locked.rowCount) return false;
+  if (!locked.rowCount) return "not-found" as const;
+  if (locked.rows[0].revision !== edit.expectedRevision) {
+    return "conflict" as const;
+  }
 
   await client.query(
     `INSERT INTO song_previous_versions
@@ -53,22 +58,30 @@ export async function saveSongEdit(client: PoolClient, edit: SongEdit) {
          THEN chord_notes ELSE $6 END,
        script = $7, author = $8, categories = $9, copyright_status = $10, source_url = $11,
        chord_sheet = CASE WHEN $12::text IS NULL OR replace(chord_sheet, E'\\r\\n', E'\\n') = replace($12::text, E'\\r\\n', E'\\n')
-         THEN chord_sheet ELSE $12 END
+         THEN chord_sheet ELSE $12 END,
+       revision = revision + 1
      WHERE slug = $1`,
     [edit.slug, edit.title, edit.language, JSON.stringify(edit.lyrics), edit.songOrder,
       edit.chordNotes, edit.script, edit.author, edit.categories,
       edit.copyrightStatus, edit.sourceUrl, edit.chordSheet]
   );
-  return true;
+  return "saved" as const;
 }
 
-export async function restorePreviousSongVersion(client: PoolClient, slug: string) {
+export async function restorePreviousSongVersion(
+  client: PoolClient,
+  slug: string,
+  expectedRevision: number
+) {
   const current = await client.query<SongContentRow>(
-    `SELECT song_id, lyrics, song_order, chord_notes, chord_sheet
+    `SELECT song_id, lyrics, song_order, chord_notes, chord_sheet, revision
      FROM songs WHERE slug = $1 FOR UPDATE`,
     [slug]
   );
   if (!current.rowCount) return "not-found" as const;
+  if (current.rows[0].revision !== expectedRevision) {
+    return "conflict" as const;
+  }
   const previous = await client.query<SongContentRow>(
     `SELECT song_id, lyrics, song_order, chord_notes, chord_sheet
      FROM song_previous_versions WHERE song_id = $1`,
@@ -79,7 +92,8 @@ export async function restorePreviousSongVersion(client: PoolClient, slug: strin
   const old = current.rows[0];
   const saved = previous.rows[0];
   await client.query(
-    `UPDATE songs SET lyrics = $2, song_order = $3, chord_notes = $4, chord_sheet = $5
+    `UPDATE songs SET lyrics = $2, song_order = $3, chord_notes = $4, chord_sheet = $5,
+       revision = revision + 1
      WHERE song_id = $1`,
     [old.song_id, JSON.stringify(saved.lyrics), saved.song_order, saved.chord_notes, saved.chord_sheet]
   );

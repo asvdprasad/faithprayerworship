@@ -3,6 +3,7 @@ import Link from "next/link";
 import WorshipSongsSelector from "./WorshipSongsSelector";
 import { getAuthenticatedUser } from "@/app/lib/serverAuth";
 import { readWorshipSongLanguageConfig } from "@/app/lib/worshipSongLanguages";
+import { canUserAddOrEditSongs } from "@/app/lib/songPermissions";
 
 type WorshipPageProps = {
   searchParams: Promise<{ language?: string | string[] }>;
@@ -36,7 +37,7 @@ export default async function WorshipPage({
         <h1 className="text-2xl font-bold tracking-tight text-[#243d33] md:text-3xl">
           Worship Songs
         </h1>
-        {user?.role === "admin" || user?.role === "owner" ? (
+        {canUserAddOrEditSongs(user) ? (
           <Link
             href="/worship/add-song"
             className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#315d4d] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#254c3e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315d4d]"

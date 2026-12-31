@@ -63,7 +63,7 @@ export default async function GroupAccessPage() {
                 </svg>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-[#243d33]">Future plans</span>
+                <span className="block font-semibold text-[#243d33]">Future Worship Plans</span>
                 <span className="mt-1 block text-sm leading-5 text-[#526b5c]">Explore the worship ahead.</span>
               </span>
               <span aria-hidden="true" className="text-[#668b72] transition-transform group-hover:translate-x-1">→</span>
@@ -81,7 +81,7 @@ export default async function GroupAccessPage() {
                   </svg>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-[#243d33]">Owner&apos;s YouTube channel</span>
+                  <span className="block font-semibold text-[#243d33]">Prayer Group Owner&apos;s YouTube Channel</span>
                   <span className="mt-1 block text-sm leading-5 text-[#526b5c]">Watch and worship together on YouTube.</span>
                   <span className="sr-only">Opens in a new tab.</span>
                 </span>

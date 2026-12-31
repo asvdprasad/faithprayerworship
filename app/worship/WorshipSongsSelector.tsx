@@ -594,7 +594,7 @@ export default function WorshipSongsSelector({
                 id="existing-future-plans-heading"
                 className="font-semibold text-[#315d4d]"
               >
-                Future plans for {groupName}
+                Future Worship Plans for {groupName}
               </h2>
               {Object.keys(futurePlans).length === 0 ? (
                 <p className="mt-1 text-sm text-[#68756d]">

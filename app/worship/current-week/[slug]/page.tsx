@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getAuthenticatedUser } from "@/app/lib/serverAuth";
+import { canUserAddOrEditSongs } from "@/app/lib/songPermissions";
 import { getReadOnlyGroupAccess } from "@/app/lib/groupAccess";
 import { readOwnerGroups } from "@/app/lib/ownerGroups";
 import { getCurrentWeekSongContent } from "../../../lib/worshipService";
@@ -51,7 +52,7 @@ export default async function CurrentWeekWorshipSongPage({
   return (
     <div className="rounded-xl bg-white p-6 shadow">
       <h1 className="mb-4 text-2xl font-bold">{song.title}</h1>
-      {!readOnly && (user?.role === "admin" || user?.role === "owner") && (
+      {!readOnly && canUserAddOrEditSongs(user) && (
         <Link className="mb-4 inline-block text-blue-700 underline" href={`/worship/edit/${encodeURIComponent(song.slug)}`}>
           Edit song
         </Link>

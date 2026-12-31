@@ -90,6 +90,7 @@ export async function validateUserLogin(username: string, password: string) {
     username: found.username,
     role,
     ...(role === "admin" ? {} : { ownerGroupId: found.ownerGroupId }),
+    ...(role === "viewer" && found.canEditSongs ? { canEditSongs: true } : {}),
   };
 }
 
@@ -280,6 +281,7 @@ export async function getAllUsers() {
     return {
       username: user.username,
       role,
+      ...(role === "viewer" && user.canEditSongs ? { canEditSongs: true } : {}),
       ...(typeof user.ownerGroupId === "string"
         ? { ownerGroupId: user.ownerGroupId }
         : {}),
@@ -314,11 +316,32 @@ export async function getManagedUsers() {
       return {
         username: user.username,
         role,
+        ...(role === "viewer" && user.canEditSongs ? { canEditSongs: true } : {}),
         ...(typeof user.ownerGroupId === "string"
           ? { ownerGroupId: user.ownerGroupId }
           : {}),
       };
     });
+}
+
+export async function getViewerAccessOverview() {
+  const sessionUser = await getAuthenticatedUser();
+  if (sessionUser?.role !== "owner") {
+    throw new Error("Only Prayer Group Owners can view this overview.");
+  }
+
+  const viewers = Object.values(await getStoredUsers()).filter(
+    (user) =>
+      normalizeUserRole(user.role) === "viewer" &&
+      user.ownerGroupId === sessionUser.ownerGroupId
+  );
+  const canEditSongs = viewers.filter((viewer) => viewer.canEditSongs).length;
+
+  return {
+    total: viewers.length,
+    viewOnly: viewers.length - canEditSongs,
+    canEditSongs,
+  };
 }
 
 export async function getManagedOwnerGroups(): Promise<OwnerGroup[]> {
@@ -532,6 +555,9 @@ export async function updateUserRole(
   }
 
   user.role = role;
+  if (role !== "viewer") {
+    user.canEditSongs = false;
+  }
   if (assignedGroupId) {
     user.ownerGroupId = assignedGroupId;
   } else {
@@ -558,6 +584,53 @@ export async function updateUserRole(
   return {
     success: true,
     message: `Role updated for ${normalizedUsername}.`,
+  };
+}
+
+export async function updateViewerSongAccess(
+  username: unknown,
+  canEditSongs: unknown
+) {
+  const sessionUser = await getAuthenticatedUser();
+  if (
+    !sessionUser ||
+    (sessionUser.role !== "admin" && sessionUser.role !== "owner")
+  ) {
+    return {
+      success: false,
+      message: "You do not have permission to update Viewer access.",
+    };
+  }
+  if (typeof username !== "string" || typeof canEditSongs !== "boolean") {
+    return {
+      success: false,
+      message: "Choose a valid Viewer and song access level.",
+    };
+  }
+
+  const normalizedUsername = username.trim();
+  const user = await getStoredUser(normalizedUsername);
+  if (!user || user.role !== "viewer") {
+    return { success: false, message: "Viewer account not found." };
+  }
+  if (
+    sessionUser.role === "owner" &&
+    user.ownerGroupId !== sessionUser.ownerGroupId
+  ) {
+    return {
+      success: false,
+      message: "Owners can update song access only for their own Viewers.",
+    };
+  }
+
+  user.canEditSongs = canEditSongs;
+  await updateStoredUser(user);
+  revalidatePath("/admin/users");
+  return {
+    success: true,
+    message: `${normalizedUsername} can now ${
+      canEditSongs ? "add and edit songs" : "view songs only"
+    }.`,
   };
 }
 

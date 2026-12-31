@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  canAddOrEditSongsSession,
   getWritableOwnerGroupId,
   hasWriteAccessSession,
   isAdminSession,
@@ -47,10 +48,10 @@ function isUploadedFile(value: FormDataEntryValue): value is File {
 }
 
 export async function addSong(formData: FormData) {
-  if (!(await hasWriteAccessSession())) {
+  if (!(await canAddOrEditSongsSession())) {
     return {
       success: false,
-      message: "Only Owners or Administrators can add songs.",
+      message: "You do not have permission to add songs.",
     };
   }
 

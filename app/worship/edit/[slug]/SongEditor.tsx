@@ -20,6 +20,7 @@ type EditableSong = {
   copyrightStatus: string;
   sourceUrl: string;
   isActive: boolean;
+  revision: number;
 };
 
 type SongEditorProps = {
@@ -32,12 +33,18 @@ type SongEditorProps = {
     chordSheet: string;
     savedAt: string;
   } | null;
+  canRestore: boolean;
 };
 
 const inputClass = "mt-1 w-full rounded border bg-gray-50 px-3 py-2";
 const labelClass = "block text-sm font-medium text-gray-700";
 
-export default function SongEditor({ song, languages, previousVersion }: SongEditorProps) {
+export default function SongEditor({
+  song,
+  languages,
+  previousVersion,
+  canRestore,
+}: SongEditorProps) {
   const router = useRouter();
   const [lyrics, setLyrics] = useState(song.lyrics);
   const [songOrder, setSongOrder] = useState(song.songOrder);
@@ -132,6 +139,7 @@ export default function SongEditor({ song, languages, previousVersion }: SongEdi
 
     const formData = new FormData(event.currentTarget);
     formData.set("slug", song.slug);
+    formData.set("revision", String(song.revision));
     formData.set("lyrics", JSON.stringify(lyrics));
     formData.set("songOrder", JSON.stringify(songOrder));
     formData.set(
@@ -168,7 +176,7 @@ export default function SongEditor({ song, languages, previousVersion }: SongEdi
     setSaving(true);
     setMessage(null);
     try {
-      const result = await restoreSongVersion(song.slug);
+      const result = await restoreSongVersion(song.slug, song.revision);
       if (result.success) {
         window.location.reload();
       } else {
@@ -341,7 +349,7 @@ export default function SongEditor({ song, languages, previousVersion }: SongEdi
         )}
       </form>
 
-      <section className="mt-6" aria-label="Previous song version">
+      {canRestore ? <section className="mt-6" aria-label="Previous song version">
         <button type="button" aria-expanded={showPrevious} aria-controls="previous-song-version"
           onClick={() => setShowPrevious((shown) => !shown)}
           className="rounded border border-blue-900 px-3 py-1.5 text-sm font-medium text-blue-900 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900">
@@ -385,7 +393,7 @@ export default function SongEditor({ song, languages, previousVersion }: SongEdi
           </p>
         )}
         </div>
-      </section>
+      </section> : null}
     </div>
   );
 }

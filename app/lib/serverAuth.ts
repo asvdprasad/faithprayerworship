@@ -6,6 +6,7 @@ import { getOwnerGroupById, readOwnerGroups } from "./ownerGroups";
 import { normalizeYouTubeChannelUrl } from "./youtubeChannel";
 import { getStoredUser } from "./userRepository";
 import type { UserRole } from "./roles";
+import { canUserAddOrEditSongs } from "./songPermissions";
 
 const SESSION_COOKIE = "fpw_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 8;
@@ -21,6 +22,7 @@ export type AuthenticatedUser = {
   role: UserRole;
   ownerGroupId?: string;
   youtubeChannelUrl?: string;
+  canEditSongs?: boolean;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -158,7 +160,12 @@ export async function getAuthenticatedUser(): Promise<AuthenticatedUser | null> 
     return { username: session.username, role, ownerGroupId, youtubeChannelUrl };
   }
 
-  return { username: session.username, role, ownerGroupId };
+  return {
+    username: session.username,
+    role,
+    ownerGroupId,
+    ...(role === "viewer" && user.canEditSongs ? { canEditSongs: true } : {}),
+  };
 }
 
 export async function isAdminSession() {
@@ -168,6 +175,10 @@ export async function isAdminSession() {
 export async function hasWriteAccessSession() {
   const user = await getAuthenticatedUser();
   return user?.role === "admin" || user?.role === "owner";
+}
+
+export async function canAddOrEditSongsSession() {
+  return canUserAddOrEditSongs(await getAuthenticatedUser());
 }
 
 export async function getReadableOwnerGroupIds(): Promise<string[]> {

@@ -16,6 +16,7 @@ export type StoredUser = {
   role: UserRole;
   ownerGroupId?: string;
   youtubeChannelUrl?: string;
+  canEditSongs?: boolean;
 };
 
 type UserRow = {
@@ -24,6 +25,7 @@ type UserRow = {
   role: string;
   owner_group_id: string | null;
   youtube_channel_url: string | null;
+  can_edit_songs: boolean;
 };
 
 function mapUserRow(row: UserRow): StoredUser {
@@ -36,6 +38,7 @@ function mapUserRow(row: UserRow): StoredUser {
     username: row.username,
     password: row.password_hash,
     role,
+    ...(row.can_edit_songs ? { canEditSongs: true } : {}),
     ...(row.owner_group_id ? { ownerGroupId: row.owner_group_id } : {}),
     ...(row.youtube_channel_url
       ? { youtubeChannelUrl: row.youtube_channel_url }
@@ -47,7 +50,8 @@ export async function getStoredUser(
   username: string
 ): Promise<StoredUser | null> {
   const result = await getDatabase().query<UserRow>(
-    `SELECT username, password_hash, role, owner_group_id, youtube_channel_url
+    `SELECT username, password_hash, role, owner_group_id, youtube_channel_url,
+            can_edit_songs
      FROM app_users
      WHERE username = $1`,
     [username]
@@ -57,7 +61,8 @@ export async function getStoredUser(
 
 export async function getStoredUsers(): Promise<Record<string, StoredUser>> {
   const result = await getDatabase().query<UserRow>(
-    `SELECT username, password_hash, role, owner_group_id, youtube_channel_url
+    `SELECT username, password_hash, role, owner_group_id, youtube_channel_url,
+            can_edit_songs
      FROM app_users
      ORDER BY username`
   );
@@ -71,14 +76,16 @@ export async function insertStoredUser(user: StoredUser): Promise<void> {
     await requireOwnerForNewViewer(client, user.username, user.role, user.ownerGroupId);
     await client.query(
       `INSERT INTO app_users
-         (username, password_hash, role, owner_group_id, youtube_channel_url)
-       VALUES ($1, $2, $3, $4, $5)`,
+         (username, password_hash, role, owner_group_id, youtube_channel_url,
+          can_edit_songs)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
       [
         user.username,
         user.password,
         user.role,
         user.ownerGroupId ?? null,
         user.youtubeChannelUrl ?? null,
+        user.role === "viewer" && user.canEditSongs === true,
       ]
     );
   });
@@ -92,7 +99,7 @@ export async function updateStoredUser(user: StoredUser): Promise<void> {
     const result = await client.query(
       `UPDATE app_users
        SET password_hash = $2, role = $3, owner_group_id = $4,
-           youtube_channel_url = $5
+           youtube_channel_url = $5, can_edit_songs = $6
        WHERE username = $1`,
       [
         user.username,
@@ -100,6 +107,7 @@ export async function updateStoredUser(user: StoredUser): Promise<void> {
         user.role,
         user.ownerGroupId ?? null,
         user.youtubeChannelUrl ?? null,
+        user.role === "viewer" && user.canEditSongs === true,
       ]
     );
     if (result.rowCount !== 1) {

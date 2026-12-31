@@ -16,6 +16,7 @@
     "db:migrate:group-access-failure-limits": "node data/migrate-group-access-failure-limits.mjs",
     "db:migrate:church": "node data/migrate-church-settings.mjs",
     "db:migrate:youtube:preprod": "node data/migrate-youtube-links.mjs",
+    "db:migrate:phase-1": "node data/migrate-phase-1-song-access.mjs",
     "db:reset-local-password": "node data/reset-local-user-password.mjs"
   },
   "dependencies": {

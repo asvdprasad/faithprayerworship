@@ -23,7 +23,13 @@ type BulkUploadResult = {
   errors: string[];
 };
 
-export default function AddSongForm({ languageConfig }: { languageConfig: WorshipSongLanguageConfig }) {
+export default function AddSongForm({
+  languageConfig,
+  canBulkUpload,
+}: {
+  languageConfig: WorshipSongLanguageConfig;
+  canBulkUpload: boolean;
+}) {
   const [songName, setSongName] = useState("");
   const [languageId, setLanguageId] = useState(languageConfig.defaultLanguageId);
   const [lyrics, setLyrics] = useState("");
@@ -155,7 +161,7 @@ export default function AddSongForm({ languageConfig }: { languageConfig: Worshi
   };
 
   return (
-    <AuthGuard requiredRole={["admin", "owner"]}>
+    <AuthGuard requiredRole={["admin", "owner", "viewer"]}>
       <div className="rounded-2xl bg-white/80 p-4 shadow-lg backdrop-blur md:p-6">
         <h1 className="mb-4 text-2xl font-bold">Add Worship Song</h1>
         <p className="mb-4 text-sm text-gray-600">
@@ -252,7 +258,7 @@ export default function AddSongForm({ languageConfig }: { languageConfig: Worshi
           </p>
         )}
 
-        <section
+        {canBulkUpload ? <section
           aria-labelledby="bulk-upload-heading"
           className="mt-8 border-t border-[#e5e3d9] pt-6"
         >
@@ -352,7 +358,7 @@ export default function AddSongForm({ languageConfig }: { languageConfig: Worshi
               )}
             </div>
           )}
-        </section>
+        </section> : null}
 
       </div>
     </AuthGuard>

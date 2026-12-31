@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useState, useTransition, type ReactNode } from "react";
 import AuthGuard from "@/app/components/AuthGuard";
 import {
   addUser,
@@ -10,6 +10,7 @@ import {
   getManagedUsers,
   resetUserPassword,
   updateUserRole,
+  updateViewerSongAccess,
 } from "@/app/actions/userActions";
 import { getUser, type AppUser } from "@/app/lib/auth";
 import { getUserRoleLabel, type UserRole } from "@/app/lib/roles";
@@ -18,6 +19,7 @@ type UserSummary = {
   username: string;
   role: UserRole;
   ownerGroupId?: string;
+  canEditSongs?: boolean;
 };
 
 type OwnerGroupSummary = {
@@ -42,6 +44,7 @@ export default function AdminUsersPage() {
   );
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [expandedUsers, setExpandedUsers] = useState<string[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -157,6 +160,20 @@ export default function AdminUsersPage() {
     });
   };
 
+  const handleSongAccess = (targetUsername: string, canEditSongs: boolean) => {
+    setMessage("");
+    setMessageUser(targetUsername);
+    startTransition(async () => {
+      const result = await updateViewerSongAccess(targetUsername, canEditSongs);
+      setMessage(result.message);
+      setMessageType(result.success ? "success" : "error");
+      if (result.success) {
+        setMessageUser(null);
+        await refreshUsers();
+      }
+    });
+  };
+
   const handleDeleteUser = (user: UserSummary) => {
     const ownerNotice = user.role === "owner"
       ? " The Owner Group and its plans will remain. Delete or reassign its Viewers first."
@@ -202,6 +219,7 @@ export default function AdminUsersPage() {
   const renderAccount = (user: UserSummary, index: number): ReactNode => {
     const groupName = groups.find((group) => group.id === user.ownerGroupId)?.name;
     const isCurrentAccount = user.username === currentUser?.username;
+    const expanded = expandedUsers.includes(user.username);
     const canResetPassword =
       user.role === "viewer" || (isAdmin && user.role === "owner");
     const canDelete = user.role === "viewer" || (isAdmin && user.role === "owner");
@@ -212,37 +230,64 @@ export default function AdminUsersPage() {
       : [];
 
     return (
-      <details
-        key={user.username}
-        className={`rounded-xl border ${
-          index % 2 === 0
-            ? "border-blue-200 bg-blue-50/60"
-            : "border-emerald-200 bg-emerald-50/60"
-        }`}
-      >
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
-          <span className="min-w-0">
-            <span className="block break-all font-semibold text-slate-900">
+      <Fragment key={user.username}>
+        <tr className={index % 2 === 0 ? "bg-white" : "bg-slate-50/80"}>
+          <td className="px-3 py-3 align-top">
+            <div className="break-all font-semibold text-slate-900">
               {user.username}
-              {isCurrentAccount ? <span className="ml-2 text-xs font-normal text-slate-500">(you)</span> : null}
+              {isCurrentAccount ? <span className="ml-1 text-xs font-normal text-slate-500">(you)</span> : null}
+            </div>
+            {isAdmin && user.role === "owner" ? (
+              <div className="mt-1 text-xs text-slate-500">
+                {viewers.length} Viewer{viewers.length === 1 ? "" : "s"}
+              </div>
+            ) : null}
+          </td>
+          <td className="px-3 py-3 align-top">
+            <span className="rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-900">
+              {getUserRoleLabel(user.role)}
             </span>
-            <span className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-900">
-                {getUserRoleLabel(user.role)}
-              </span>
-              {groupName ? <span className="text-sm text-slate-600">{groupName}</span> : null}
-              {isAdmin && user.role === "owner" ? (
-                <span className="text-xs text-slate-500">
-                  {viewers.length} Viewer{viewers.length === 1 ? "" : "s"}
-                </span>
-              ) : null}
-            </span>
-          </span>
-          <span className="flex shrink-0 items-center gap-2 text-sm font-semibold text-blue-800">
-            Manage <span aria-hidden="true" className="text-lg">+</span>
-          </span>
-        </summary>
-        <div className="space-y-5 border-t border-slate-200 px-4 py-4">
+          </td>
+          <td className="px-3 py-3 align-top text-sm text-slate-700">
+            {groupName ?? "—"}
+          </td>
+          <td className="px-3 py-3 align-top">
+            {user.role === "viewer" ? (
+              <select
+                value={user.canEditSongs ? "edit" : "view"}
+                disabled={isPending}
+                onChange={(event) =>
+                  handleSongAccess(user.username, event.target.value === "edit")
+                }
+                className="w-40 max-w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                aria-label={`Song access for ${user.username}`}
+              >
+                <option value="view">View songs only</option>
+                <option value="edit">Add and edit songs</option>
+              </select>
+            ) : <span className="text-sm text-slate-500">Full song access</span>}
+          </td>
+          <td className="whitespace-nowrap px-3 py-3 text-right align-top">
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedUsers((current) =>
+                  current.includes(user.username)
+                    ? current.filter((username) => username !== user.username)
+                    : [...current, user.username]
+                )
+              }
+              className="text-sm font-semibold text-blue-800 underline"
+              aria-expanded={expanded}
+              aria-controls={`account-${encodeURIComponent(user.username)}`}
+            >
+              {expanded ? "Hide" : "Manage"}
+            </button>
+          </td>
+        </tr>
+        <tr id={`account-${encodeURIComponent(user.username)}`} hidden={!expanded}>
+          <td colSpan={5} className="border-t border-slate-200 bg-slate-50 px-4 py-4">
+            <div className="grid gap-4 md:grid-cols-2">
           {isAdmin && !isCurrentAccount ? (
             <div>
               <p className="text-sm font-semibold text-slate-800">Account settings</p>
@@ -321,20 +366,8 @@ export default function AdminUsersPage() {
               Change your password
             </Link>
           ) : null}
-          {isAdmin && user.role === "owner" ? (
-            <section className="border-t border-slate-200 pt-4">
-              <h3 className="mb-3 text-sm font-semibold text-slate-800">
-                Viewers in {groupName ?? "this Owner Group"}
-              </h3>
-              {viewers.length ? (
-                <div className="space-y-2">{viewers.map(renderAccount)}</div>
-              ) : (
-                <p className="text-sm text-slate-600">No Viewers in this group.</p>
-              )}
-            </section>
-          ) : null}
           {canDelete ? (
-            <div className="border-t border-slate-200 pt-4">
+            <div>
               <button
                 type="button"
                 disabled={isPending}
@@ -351,10 +384,39 @@ export default function AdminUsersPage() {
               {message}
             </p>
           ) : null}
-        </div>
-      </details>
+            </div>
+            {isAdmin && user.role === "owner" ? (
+              <section className="mt-4 border-t border-slate-200 pt-4">
+                <h3 className="mb-2 text-sm font-semibold text-slate-800">
+                  Viewers in {groupName ?? "this Owner Group"}
+                </h3>
+                {viewers.length ? (
+                  <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table className="w-full min-w-[700px] text-left text-sm">
+                      {renderAccountTableHeader()}
+                      <tbody>{viewers.map(renderAccount)}</tbody>
+                    </table>
+                  </div>
+                ) : <p className="text-sm text-slate-600">No Viewers in this group.</p>}
+              </section>
+            ) : null}
+          </td>
+        </tr>
+      </Fragment>
     );
   };
+
+  const renderAccountTableHeader = () => (
+    <thead className="bg-slate-100 text-xs uppercase tracking-wide text-slate-600">
+      <tr>
+        <th className="px-3 py-2">Account</th>
+        <th className="px-3 py-2">Role</th>
+        <th className="px-3 py-2">Owner Group</th>
+        <th className="px-3 py-2">Song access</th>
+        <th className="px-3 py-2 text-right">Actions</th>
+      </tr>
+    </thead>
+  );
 
   return (
     <AuthGuard requiredRole={["admin", "owner"]}>
@@ -497,14 +559,24 @@ export default function AdminUsersPage() {
           ) : users.length === 0 ? (
             <p className="text-gray-600">No matching users found.</p>
           ) : (
-            <div className="space-y-3">
-              {topLevelUsers.map(renderAccount)}
+            <div className="space-y-5">
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  {renderAccountTableHeader()}
+                  <tbody>{topLevelUsers.map(renderAccount)}</tbody>
+                </table>
+              </div>
               {unassignedViewers.length ? (
-                <section className="space-y-2 border-t border-slate-200 pt-4">
+                <section className="border-t border-slate-200 pt-4">
                   <h3 className="text-sm font-semibold text-slate-800">
                     Viewers without an Owner
                   </h3>
-                  {unassignedViewers.map(renderAccount)}
+                  <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                    <table className="w-full min-w-[760px] text-left text-sm">
+                      {renderAccountTableHeader()}
+                      <tbody>{unassignedViewers.map(renderAccount)}</tbody>
+                    </table>
+                  </div>
                 </section>
               ) : null}
             </div>

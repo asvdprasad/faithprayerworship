@@ -71,7 +71,7 @@ export default function LoginPage() {
       <p className="mt-5 text-sm text-gray-600">
         Have a group code or QR invitation?{" "}
         <Link href="/group-access" className="font-semibold text-blue-700 underline">
-          Use read-only group access
+          Use read-only Prayer Group Access
         </Link>
       </p>
     </div>

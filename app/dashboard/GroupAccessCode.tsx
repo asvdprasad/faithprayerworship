@@ -25,7 +25,7 @@ export default function GroupAccessCode() {
       }
     }).catch((cause: unknown) => {
       console.error("Unable to load group access code:", cause);
-      if (active) setError("Unable to load the group access code.");
+      if (active) setError("Unable to load the Prayer Group Access code.");
     });
     return () => { active = false; };
   }, []);
@@ -39,7 +39,7 @@ export default function GroupAccessCode() {
       setNotice("Code and QR link reset. Share the new ones with your readers.");
     } catch (cause) {
       console.error("Unable to reset group access code:", cause);
-      setError("Unable to reset the group access code. Please try again.");
+      setError("Unable to reset the Prayer Group Access code. Please try again.");
     } finally {
       setPending(false);
     }
@@ -53,7 +53,7 @@ export default function GroupAccessCode() {
       setNotice("Access link copied. Anyone with this link can view your group.");
     } catch (cause) {
       console.error("Unable to copy the group access link:", cause);
-      setError("Unable to copy the link. Download the QR code or share the code instead.");
+      setError("Unable to copy the Prayer Group Access link. Download the QR code or share the code instead.");
     }
   }
 
@@ -81,7 +81,7 @@ export default function GroupAccessCode() {
 
   return (
     <section className="rounded-2xl bg-white p-6 shadow">
-      <h2 className="text-xl font-bold text-blue-900">Read-only group access</h2>
+      <h2 className="text-xl font-bold text-blue-900">Read-only Prayer Group Access</h2>
       {info && expiresAt ? (
         <>
           <p className="mt-2 text-sm text-gray-600">
@@ -90,7 +90,7 @@ export default function GroupAccessCode() {
           </p>
           {shareUrl ? (
             <div className="mt-4 inline-block rounded-xl border border-gray-200 bg-white p-3">
-              <QRCodeCanvas ref={qrRef} value={shareUrl} size={200} marginSize={4} role="img" aria-label="QR code for read-only group access" />
+              <QRCodeCanvas ref={qrRef} value={shareUrl} size={200} marginSize={4} role="img" aria-label="QR code for read-only Prayer Group Access" />
             </div>
           ) : null}
           <p className="mt-3 break-all text-xl font-bold tracking-wider">{info.code.replace(/(.{4})(?=.)/g, "$1 ")}</p>
